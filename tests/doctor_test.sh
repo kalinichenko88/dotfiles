@@ -13,10 +13,20 @@ target_home=$tmp/home
 apps_root=$tmp/apps-root
 stub_bin=$tmp/bin
 mkdir -p "$target_home/.nvm/versions/node/v24.18.0" \
-  "$target_home/.nvm/alias" "$apps_root/Applications/Obsidian.app" "$stub_bin" \
-  "$tmp/doctor-tmp"
+  "$target_home/.nvm/alias" "$stub_bin" "$tmp/doctor-tmp"
 export TMPDIR=$tmp/doctor-tmp/
 printf 'v24.18.0\n' > "$target_home/.nvm/alias/default"
+
+# Every cask with a row in the app table needs a real bundle, Homebrew's
+# receipt or not: a failed upgrade leaves an empty directory behind (#68).
+cask_apps=$(awk -F '\t' '!/^#/ && NF >= 2' "$TEST_ROOT"/setup/cask-apps*.tsv)
+while IFS=$'\t' read -r _ bundle_path; do
+  mkdir -p "$apps_root$bundle_path/Contents"
+  : > "$apps_root$bundle_path/Contents/Info.plist"
+done <<<"$cask_apps"
+# A tracked row, so the tracked Brewfile declares its cask and the stub lists it.
+IFS=$'\t' read -r listed_cask listed_bundle < <(awk -F '\t' \
+  '!/^#/ && $1 != "obsidian" { print; exit }' "$TEST_ROOT/setup/cask-apps.tsv")
 
 for command_name in opencode lms op codex; do
   ln -s /usr/bin/true "$stub_bin/$command_name"
@@ -69,7 +79,8 @@ doctor_path="$TEST_ROOT/tests/fixtures/bin:$stub_bin:/usr/bin:/bin"
 # piece of it by setting STUB_* in front of the call.
 run_doctor() {
   BREW_STUB_FORMULAE="${STUB_FORMULAE-$brew_formulae}" \
-  BREW_STUB_CASKS="$brew_casks" BREW_STUB_TAPS="${STUB_TAPS-$brew_taps}" \
+  BREW_STUB_CASKS="${STUB_CASKS-$brew_casks}" \
+  BREW_STUB_TAPS="${STUB_TAPS-$brew_taps}" \
   BREW_STUB_OUTDATED="${STUB_OUTDATED-}" \
   GH_STUB_CONFIG="${STUB_GH_CONFIG-$gh_preferences}" \
   GH_STUB_CONFIG_DIR="$target_home/.config/gh" \
@@ -105,6 +116,8 @@ assert_file_contains "$tmp/ready.out" 'present config gh-git_protocol'
 assert_file_excludes "$tmp/ready.out" 'unix-socket-buffers'
 
 assert_file_contains "$tmp/ready.out" 'present-manual cask obsidian'
+grep -Fx "present cask $listed_cask" "$tmp/ready.out" >/dev/null ||
+  fail "a cask Homebrew lists must read as present: $listed_cask"
 # A cask installed by hand must not be re-failed by a second, stricter pass.
 assert_file_excludes "$tmp/ready.out" 'missing brew-bundle'
 assert_file_excludes "$tmp/ready.out" 'missing manual-command'
@@ -120,6 +133,19 @@ done
 # Machine-specific software must not reach the shared baseline.
 for local_cask in steam plex-media-server tor-browser qmk-toolbox; do
   assert_file_excludes "$TEST_ROOT/Brewfile" "cask \"$local_cask\""
+done
+
+# A failed cask upgrade can leave Homebrew listing the cask over an empty
+# bundle, and a bare directory is no hand-installed app either (#68).
+for emptied in "$listed_cask:$listed_bundle" 'obsidian:/Applications/Obsidian.app'; do
+  cask=${emptied%%:*}
+  bundle=$apps_root${emptied#*:}
+  mv "$bundle/Contents/Info.plist" "$tmp/Info.plist"
+  if run_doctor > "$tmp/empty-bundle.out"; then
+    fail "a bundle with no Info.plist must fail doctor for cask $cask"
+  fi
+  assert_file_contains "$tmp/empty-bundle.out" "missing cask $cask"
+  mv "$tmp/Info.plist" "$bundle/Contents/Info.plist"
 done
 
 # A gh preference that drifted from the tracked file is a required failure.
@@ -255,6 +281,13 @@ if STUB_FORMULAE=$(printf '%s\n' "$brew_formulae" | grep -v '^gitleaks$') \
   fail 'doctor must fail when a required formula is missing'
 fi
 assert_file_contains "$tmp/missing.out" 'missing formula gitleaks'
+
+# A cask with no row in the app table has only Homebrew's receipt to go by.
+if STUB_CASKS=$(printf '%s\n' "$brew_casks" | grep -v '^font-jetbrains-mono$') \
+  run_doctor > "$tmp/missing-cask.out"; then
+  fail 'doctor must fail when a cask with no app row is not installed'
+fi
+assert_file_contains "$tmp/missing-cask.out" 'missing cask font-jetbrains-mono'
 
 if STUB_TAPS=$(printf '%s\n' "$brew_taps" | grep -v '^stripe/stripe-cli$') \
   run_doctor > "$tmp/tap.out"; then

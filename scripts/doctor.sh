@@ -78,25 +78,24 @@ cask_bundle_path() {
     | awk -F '\t' -v token="$1" '$1 == token { print $2; exit }'
 }
 
+# A known bundle is required even when Homebrew lists the cask: a failed upgrade
+# can leave the receipt over an empty directory (#68).
 check_casks() {
-  local cask_name installed_name bundle_path effective_path
+  local cask_name installed_name bundle_path
   while IFS= read -r cask_name; do
     [ -n "$cask_name" ] || continue
     installed_name=${cask_name##*/}
-    if grep -Fx "$installed_name" "$doctor_tmp/casks" >/dev/null 2>&1; then
-      doctor_status present cask "$installed_name"
-      continue
-    fi
-
     bundle_path=$(cask_bundle_path "$installed_name")
-    if [ -n "$bundle_path" ]; then
-      effective_path=$DOCTOR_APPLICATIONS_ROOT$bundle_path
-      if [ -e "$effective_path" ]; then
-        doctor_status present-manual cask "$installed_name"
-        continue
-      fi
+    if [ -n "$bundle_path" ] && \
+      [ ! -f "$DOCTOR_APPLICATIONS_ROOT$bundle_path/Contents/Info.plist" ]; then
+      doctor_missing cask "$installed_name"
+    elif grep -Fx "$installed_name" "$doctor_tmp/casks" >/dev/null 2>&1; then
+      doctor_status present cask "$installed_name"
+    elif [ -n "$bundle_path" ]; then
+      doctor_status present-manual cask "$installed_name"
+    else
+      doctor_missing cask "$installed_name"
     fi
-    doctor_missing cask "$installed_name"
   done <<EOF
 $(brewfile_tokens cask)
 EOF
