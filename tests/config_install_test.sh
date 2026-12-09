@@ -50,11 +50,11 @@ assert_link "$TEST_ROOT/starship/starship.toml" "$target_home/.config/starship.t
 assert_file_contains "$tmp/claude.log" \
   "$target_home plugin marketplace add kalinichenko88/agent-skills"
 assert_file_contains "$tmp/claude.log" \
-  "$target_home plugin install kalinichenko@kalinichenko"
+  "$target_home plugin install craft@kalinichenko"
 # Add and install are no-ops once done, so without an update `make update`
 # would leave every machine on the plugin version it first installed.
 assert_file_contains "$tmp/claude.log" \
-  "$target_home plugin update kalinichenko@kalinichenko"
+  "$target_home plugin update craft@kalinichenko"
 assert_link "$TEST_ROOT/claude/statusline-command.sh" \
   "$target_home/.claude/statusline-command.sh"
 assert_link "$TEST_ROOT/claude/hooks/check-docs-before-push.sh" \
@@ -148,7 +148,7 @@ jq -e --slurpfile source "$TEST_ROOT/agterm/settings.json" 'contains($source[0])
   "$partial_home/Library/Application Support/agterm/settings.json" >/dev/null || \
   fail 'a refused agterm link skipped the settings merge'
 assert_file_contains "$tmp/claude.log" \
-  "$partial_home plugin install kalinichenko@kalinichenko"
+  "$partial_home plugin install craft@kalinichenko"
 
 # The one exception: the plugin CLI writes the settings.json that the merge
 # could not parse, so a failed merge stops the claude unit before it.

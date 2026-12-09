@@ -244,8 +244,8 @@ install_claude_settings() {
 
 # Through the CLI, not the settings fragment: a plugin named only in
 # settings.json is registered and never installed. Add and install are no-ops
-# once done and fetch nothing, so the update is what brings a machine to the
-# latest commit; it refreshes the marketplace itself. HOME aims all three at the
+# once done, so the update is what brings a machine to the plugin's latest
+# version; it refreshes the marketplace itself. HOME aims all three at the
 # target home like everything else this unit writes.
 install_claude_plugin() {
   if [ "${DRY_RUN:-0}" != 1 ] && ! command -v claude >/dev/null 2>&1; then
