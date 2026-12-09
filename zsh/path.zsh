@@ -23,6 +23,11 @@ unset python_libexec
 
 # User-space command-line tools.
 path=("$HOME/.local/bin" $path)
+
+# `go install` puts module tools here, as a project's pinned golangci-lint.
+# Ahead of Homebrew, so the pinned release wins over a brew copy.
+[[ -d "${GOPATH:-$HOME/go}/bin" ]] && path=("${GOPATH:-$HOME/go}/bin" $path)
+
 export PNPM_HOME="$HOME/Library/pnpm"
 path=("$PNPM_HOME" $path)
 
