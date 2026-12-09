@@ -199,9 +199,7 @@ the marketplace and moves the plugin to the latest commit. The symlinked
 would stay on its first install for good. Doctor reads `claude plugin list --json` back and fails on a plugin that is
 absent or disabled; a missing `claude` is a warning, since bootstrap only skips
 the plugin then. The repository and plugin names live once, in
-`scripts/lib/common.sh`. The repository stays under its old name there,
-`agent-skills`: a machine that added the marketplace by that name refuses it
-by the new one (#60).
+`scripts/lib/common.sh`.
 
 `claude/skills/*` symlink to `~/.claude/skills/`, `claude/hooks/*.sh` to
 `~/.claude/hooks/`, and `claude/statusline-command.sh` to `~/.claude/`.
