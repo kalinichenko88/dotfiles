@@ -1,7 +1,9 @@
 # CLAUDE.md
 
 Guidance for Claude Code working in this repository. User-facing install and
-update instructions live in [README.md](README.md) — do not restate them here.
+update instructions live in [README.md](README.md), with the detail in
+[docs/operations.md](docs/operations.md) and
+[docs/configuration.md](docs/configuration.md) — do not restate them here.
 
 ## Repository Overview
 

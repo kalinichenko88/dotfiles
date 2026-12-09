@@ -6,7 +6,8 @@ authoritative list — `make doctor` runs the probe in every row. Install each
 tool from its own installer, and never copy application data from another Mac.
 
 Machine-specific applications belong in the gitignored
-`setup/manual-checks.local.tsv`, described in the README.
+`setup/manual-checks.local.tsv`, described in
+[`docs/operations.md`](../docs/operations.md#machine-specific-software).
 
 ## Work Git Identity
 
