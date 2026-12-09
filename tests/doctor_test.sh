@@ -13,10 +13,22 @@ target_home=$tmp/home
 apps_root=$tmp/apps-root
 stub_bin=$tmp/bin
 mkdir -p "$target_home/.nvm/versions/node/v24.18.0" \
-  "$target_home/.nvm/alias" "$apps_root/Applications/Obsidian.app" "$stub_bin" \
-  "$tmp/doctor-tmp"
+  "$target_home/.nvm/alias" "$stub_bin" "$tmp/doctor-tmp"
 export TMPDIR=$tmp/doctor-tmp/
 printf 'v24.18.0\n' > "$target_home/.nvm/alias/default"
+
+# Every cask with a row in the app table needs a real bundle, Homebrew's
+# receipt or not: a failed upgrade leaves an empty directory behind (#68).
+cask_apps=$({
+  cat "$TEST_ROOT/setup/cask-apps.tsv"
+  [ -f "$TEST_ROOT/setup/cask-apps.local.tsv" ] &&
+    cat "$TEST_ROOT/setup/cask-apps.local.tsv"
+  true
+} | awk -F '\t' '!/^#/ && NF >= 2')
+while IFS=$'\t' read -r _ bundle_path; do
+  mkdir -p "$apps_root$bundle_path/Contents"
+  : > "$apps_root$bundle_path/Contents/Info.plist"
+done <<<"$cask_apps"
 
 for command_name in opencode lms op codex; do
   ln -s /usr/bin/true "$stub_bin/$command_name"
@@ -120,6 +132,21 @@ done
 # Machine-specific software must not reach the shared baseline.
 for local_cask in steam plex-media-server tor-browser qmk-toolbox; do
   assert_file_excludes "$TEST_ROOT/Brewfile" "cask \"$local_cask\""
+done
+
+# A failed cask upgrade can leave Homebrew listing the cask over an empty
+# bundle, and a bare directory is no hand-installed app either (#68).
+IFS=$'\t' read -r listed_cask listed_bundle \
+  < <(awk -F '\t' '$1 != "obsidian" { print; exit }' <<<"$cask_apps")
+for emptied in "$listed_cask:$listed_bundle" 'obsidian:/Applications/Obsidian.app'; do
+  cask=${emptied%%:*}
+  bundle=$apps_root${emptied#*:}
+  mv "$bundle/Contents" "$tmp/contents"
+  if run_doctor > "$tmp/empty-bundle.out"; then
+    fail "an empty bundle must fail doctor for cask $cask"
+  fi
+  assert_file_contains "$tmp/empty-bundle.out" "missing cask $cask"
+  mv "$tmp/contents" "$bundle/Contents"
 done
 
 # A gh preference that drifted from the tracked file is a required failure.

@@ -258,7 +258,9 @@ manual CLI that *is* installed but fails its probe stays a required failure.
 
 For casks, doctor accepts either a Homebrew receipt or the expected application
 bundle from `setup/cask-apps.tsv`, so an app installed by hand is not
-reinstalled just to change package-manager ownership.
+reinstalled just to change package-manager ownership. When a cask has a row
+there, its bundle must hold `Contents/Info.plist`, with a receipt too: a failed
+cask upgrade can leave the receipt over an empty directory.
 
 Files other tools also write — `~/.docker/config.json`, agterm's
 `settings.json` and `~/.claude/settings.json` — are merged rather than replaced, and doctor checks
