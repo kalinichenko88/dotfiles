@@ -14,8 +14,12 @@ export DOTFILES_ROOT DOTFILES_TARGET_HOME DRY_RUN FORCE
 
 # The base prompt and the shared skills, published as a plugin so colleagues
 # install them without these dotfiles. bootstrap installs it, doctor checks it.
+# The repository is now kalinichenko88/craft-skills, and GitHub redirects the
+# old name. Keep the old name: `marketplace add` records its source in
+# settings.json and refuses another source for the same marketplace, so the
+# new name fails on every machine that already has it.
 DOTFILES_CLAUDE_MARKETPLACE=kalinichenko88/agent-skills
-DOTFILES_CLAUDE_PLUGIN=kalinichenko@kalinichenko
+DOTFILES_CLAUDE_PLUGIN=craft@kalinichenko
 export DOTFILES_CLAUDE_MARKETPLACE DOTFILES_CLAUDE_PLUGIN
 
 # The socket buffers WezTerm's mux needs (#44). A LaunchDaemon is system-wide,

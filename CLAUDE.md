@@ -185,9 +185,10 @@ keybindings, Mason/LSP, and formatters.
 
 ### Claude Code prompt, skills, and hooks
 
-The global prompt and the skills colleagues share — `github`, `docker`,
-`typescript-conventions` — are not here. They are the `kalinichenko` plugin in
-[kalinichenko88/agent-skills](https://github.com/kalinichenko88/agent-skills),
+The global prompt and the skills colleagues share — `github`, `review-loop`,
+`docker` and others — are not here. They are the `craft` plugin of the
+`kalinichenko` marketplace in
+[kalinichenko88/craft-skills](https://github.com/kalinichenko88/craft-skills),
 for Claude Code and Codex alike, and `config_claude` installs it with `claude
 plugin marketplace add` and `claude plugin install`. Settings alone would not
 do: a plugin named only in `settings.json` is registered and never installed.
@@ -198,7 +199,9 @@ the marketplace and moves the plugin to the latest commit. The symlinked
 would stay on its first install for good. Doctor reads `claude plugin list --json` back and fails on a plugin that is
 absent or disabled; a missing `claude` is a warning, since bootstrap only skips
 the plugin then. The repository and plugin names live once, in
-`scripts/lib/common.sh`.
+`scripts/lib/common.sh`. The repository stays under its old name there,
+`agent-skills`: a machine that added the marketplace by that name refuses it
+by the new one (#60).
 
 `claude/skills/*` symlink to `~/.claude/skills/`, `claude/hooks/*.sh` to
 `~/.claude/hooks/`, and `claude/statusline-command.sh` to `~/.claude/`.
