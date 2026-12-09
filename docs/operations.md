@@ -27,14 +27,17 @@ never inferred from a plain bootstrap request. Bootstrap runs in this order:
 4. the `~/Dev` project directories, then all configuration — `sudo` asks for
    your password once, to install the socket-buffer LaunchDaemon WezTerm needs;
 5. strict `doctor` verification;
-6. `~/.config/dotfiles/bootstrap-complete` — written only after 1-5 pass.
+6. `~/.config/dotfiles/bootstrap-complete` — written only when step 5 passes;
+   the run still exits non-zero when an earlier step failed.
 
 Every tap a Brewfile declares is trusted first. Homebrew refuses to load a
 formula or cask from an untrusted third-party tap, and `brew bundle` stops at
 the first one, so declaring a tap here is what authorizes it — no separate
 `brew trust` run.
 
-A step that fails does not abandon the ones after it. Bootstrap names the
+The platform check and the Homebrew install end the run when they fail: without
+Homebrew there is nothing to continue. After them, a step that fails does not
+abandon the ones after it. Bootstrap names the
 failure, keeps going, then lists everything that needs attention and exits
 non-zero, so one stubborn cask cannot leave the shell and editor unconfigured.
 
@@ -45,7 +48,8 @@ cask's version — so an adopted app that is behind looks current to
 `brew upgrade`. `brew reinstall --cask <token>` fixes that one. Adoption does
 fail when the existing bundle's files cannot be re-permissioned (`chmod ...
 Operation not permitted`); move that app to the Trash and rerun, or keep the
-copy you have and let `doctor` report the cask as missing.
+copy you have. `doctor` accepts that copy when `setup/cask-apps.tsv` has a row
+for the cask, and reports the cask as missing when it has none.
 
 The run prints the checklist from `setup/manual-checks.tsv` — the CLIs that ship
 with their own installers. Install those, then log in using
@@ -145,7 +149,9 @@ installed, or buffers below its values; a work Git identity still holding the
 template's placeholder address, or one symlinked into this repository instead of
 living in `~/.config/git` — that would put a work address and the signing keys
 inside a public checkout. Warnings: available upgrades, unsupported manual
-applications, authentication state, and a manual CLI that is not installed yet —
+applications, authentication state, the gh preferences and the Claude plugin
+while `gh` or `claude` is not installed, and a manual CLI that is not installed
+yet —
 those ship their own installers, so their absence must not fail a first run. A
 manual CLI that *is* installed but fails its probe stays a required failure.
 

@@ -27,7 +27,9 @@ path is in the [README](../README.md).
 | — | `~/Dev/Personal`, `~/Dev/Work`, `~/Dev/Open Source` (created once) |
 
 The plain symlinks in that table are rows in `setup/links.tsv`, which is what
-both `make config-install` and `make doctor` read.
+both `make config-install` and `make doctor` read. The two exceptions are
+`claude/skills/*` and `claude/hooks/*.sh`: both commands go through each entry
+of those folders instead.
 
 ## Merged files
 
@@ -39,7 +41,10 @@ does not move it. Doctor checks that the tracked keys are present rather than
 that the file matches exactly.
 
 Docker registry credentials, plugin directories and Claude hooks you added
-yourself survive, on any event. A hook this repository installed and later
+yourself survive, on any event. The one exception is a hook whose entry names
+`$HOME/.claude/hooks/`: that entry counts as this repository's, so on an event
+the fragment declares, it goes when the fragment does not hold it. Keep your
+own hooks in another folder. A hook this repository installed and later
 changed or renamed on the same event replaces its old copy instead of running
 twice. Installing also removes symlinks under `~/.claude` that point into this
 repository at a file it no longer has, so a renamed hook does not linger on
@@ -61,8 +66,8 @@ rule, and `make test` fails if one is ever added without it.
 No email is set at the top level, and `user.useConfigOnly = true`. Outside
 those directories Git refuses to commit rather than inventing
 `user@hostname` — with more than one identity in play, a wrong address is
-worse than an error. Set `user.email` in the repository, or clone it under
-`~/Dev`.
+worse than an error. Set `user.email` in the repository, or clone it under one
+of those three directories.
 
 ## Zsh, Neovim, and GitHub CLI
 

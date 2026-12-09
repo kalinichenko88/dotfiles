@@ -5,8 +5,9 @@ pinned runtimes, and the configuration for Git, Zsh, Neovim, WezTerm, agterm,
 GitHub CLI, Starship, Docker, and Claude Code.
 
 It is one person's setup, public to read and to borrow from. A fork changes the
-name and address in `git/gitconfig` and `git/gitconfig-personal`, and the
-repository URL in `scripts/preinstall.sh`.
+owner's name and address in `git/gitconfig` and `git/gitconfig-personal`, and
+the repository URL in `scripts/preinstall.sh`, `tests/make_interface_test.sh`
+and these docs.
 
 A new Mac, or one that drifted, comes back to the state that the manifests
 declare. Every command is idempotent and refuses to overwrite a file it does not
@@ -17,26 +18,37 @@ what no manifest declares, and only `make cleanup` ever uninstalls anything.
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/kalinichenko88/dotfiles/main/scripts/preinstall.sh | bash
-cd ~/Dev/Personal/dotfiles
-DRY_RUN=1 INSTALL_HOMEBREW=1 make bootstrap    # prints every command, changes nothing
-INSTALL_HOMEBREW=1 make bootstrap
 ```
 
 `preinstall.sh` installs Apple's Command Line Tools, which provide `git`, and
 clones this repository over HTTPS to `~/Dev/Personal/dotfiles`. When the
 Command Line Tools are missing, it starts their installer: run it again after
-the installer finishes. `INSTALL_HOMEBREW=1` is needed only when Homebrew is
-absent.
+the installer finishes. Then preview the bootstrap:
 
-Bootstrap installs Homebrew and the Brewfiles, the pinned NVM and Node, and
-every configuration unit, then runs `doctor`. A step that fails does not stop
-the steps after it: the run lists every failure at the end and exits non-zero.
-When a unit finds an unmanaged file at its target, it names the file. Inspect
-it, then rerun that unit:
+```bash
+cd ~/Dev/Personal/dotfiles
+DRY_RUN=1 INSTALL_HOMEBREW=1 make bootstrap    # prints every command, changes nothing
+```
+
+Read the preview, then apply it:
+
+```bash
+INSTALL_HOMEBREW=1 make bootstrap
+```
+
+`INSTALL_HOMEBREW=1` is needed only when Homebrew is absent. Bootstrap installs
+Homebrew and the Brewfiles, the pinned NVM and Node, and every configuration
+unit, then runs `doctor`. The platform check and the Homebrew install stop the
+run when they fail. After them, a step that fails does not stop the steps after
+it: the run lists every failure at the end and exits non-zero. When a unit
+finds an unmanaged file at its target, it names the file. Inspect it, then
+rerun that unit:
 
 ```bash
 FORCE=1 make config-ssh          # moves the file to <name>.backup.<timestamp>
 ```
+
+The merged files take no `FORCE`: see [Conflicts](docs/operations.md#conflicts).
 
 After the run, install the CLIs from the checklist it prints, and log in with
 [`setup/manual-apps.md`](setup/manual-apps.md). Once 1Password is signed in and
@@ -91,12 +103,14 @@ Units: `dev-dirs`, `git`, `ssh`, `zsh`, `nvim`, `wezterm`, `agterm`, `gh`,
 ```bash
 make test                          # shell integration and regression tests
 shellcheck scripts/*.sh scripts/lib/*.sh claude/*.sh claude/hooks/*.sh tests/*.sh tests/fixtures/bin/*
-gitleaks dir . && gitleaks git .   # secrets in the working tree and the full history
+gitleaks git .                     # secrets in every commit
+gitleaks dir .                     # secrets in the working tree, ignored files included
 ```
 
-`.github/workflows/ci.yml` runs the same three on every push to `main` and every
-pull request, the tests on macOS. [`CLAUDE.md`](CLAUDE.md) describes the code
-layout and the invariants that `make test` enforces.
+`.github/workflows/ci.yml` runs `shellcheck` and `make test` (on macOS) on
+every push to `main` and every pull request, and gitleaks over the commits of
+that push or pull request. [`CLAUDE.md`](CLAUDE.md) describes the code layout
+and the invariants that `make test` enforces.
 
 This repository is public. Software for one machine goes into the gitignored
 `.local` files, and `.gitignore` also keeps out agent planning artefacts

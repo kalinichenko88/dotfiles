@@ -1,9 +1,9 @@
 # CLAUDE.md
 
 Guidance for Claude Code working in this repository. User-facing install and
-update instructions live in [README.md](README.md), with the detail in
-[docs/operations.md](docs/operations.md) and
-[docs/configuration.md](docs/configuration.md) — do not restate them here.
+update instructions live in [README.md](README.md) and
+[docs/operations.md](docs/operations.md) — do not restate those instructions
+here.
 
 ## Repository Overview
 
@@ -63,7 +63,7 @@ a target that carries none, so an entry point cannot ship undiscoverable. A unit
 it; anything else is defined entirely by its rows in `setup/links.tsv`.
 
 CI (`.github/workflows/ci.yml`) runs shellcheck, `make test` on macOS, and
-gitleaks over the working tree and the full history.
+gitleaks over the commits of each push and pull request.
 
 ## Invariants the tests enforce
 
