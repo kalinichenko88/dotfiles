@@ -192,14 +192,15 @@ The global prompt and the skills colleagues share — `github`, `review-loop`,
 for Claude Code and Codex alike, and `config_claude` installs it with `claude
 plugin marketplace add` and `claude plugin install`. Settings alone would not
 do: a plugin named only in `settings.json` is registered and never installed.
-Both commands are no-ops once done and fetch nothing, so `config_claude` — and
+Both commands are no-ops once done, so `config_claude` — and
 through it `make update` — also runs `claude plugin update`, which refreshes
-the marketplace and moves the plugin to the latest commit. The symlinked
+the marketplace and moves the plugin to its latest version. The symlinked
 `CLAUDE.md` it replaces updated with every pull; without that step a machine
 would stay on its first install for good. Doctor reads `claude plugin list --json` back and fails on a plugin that is
 absent or disabled; a missing `claude` is a warning, since bootstrap only skips
 the plugin then. The repository and plugin names live once, in
-`scripts/lib/common.sh`.
+`scripts/lib/common.sh`, which adds the repository by its old name,
+`agent-skills`, and says why.
 
 `claude/skills/*` symlink to `~/.claude/skills/`, `claude/hooks/*.sh` to
 `~/.claude/hooks/`, and `claude/statusline-command.sh` to `~/.claude/`.
@@ -215,14 +216,15 @@ event, or an event dropped from the fragment, leaves its old entry behind. A
 file that changes is backed up first; no `FORCE=1` is needed.
 `attribution.commit` and `attribution.pr` are empty strings, so Claude Code adds
 no `Co-Authored-By` trailer to a commit and no attribution line to a pull
-request. The plugin's rules ask the same of the model, but only a setting holds
-every time. `attribution.sessionUrl` is `false` there on purpose: the trailer
+request. The plugin's rules forbid the trailer too, but only a setting holds every
+time. `attribution.sessionUrl` is `false` there on purpose: the trailer
 Claude Code adds to commits links a session transcript, and a public repository
 would carry that link forever while the transcript's visibility stays a toggle.
 
 Installing then prunes dangling links in `~/.claude` and its skills and hooks
 directories with `dotfiles_prune_orphan_links`, so renaming a hook — or moving
-the prompt and three skills into the plugin — does not leave the old link
+the prompt and the `github`, `docker` and `typescript-conventions` skills
+into the plugin — does not leave the old link
 behind on every other machine; links pointing outside this repository are the
 user's own and are never touched.
 
