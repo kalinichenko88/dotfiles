@@ -19,7 +19,7 @@ printf 'v24.18.0\n' > "$target_home/.nvm/alias/default"
 
 # Every cask with a row in the app table needs a real bundle, Homebrew's
 # receipt or not: a failed upgrade leaves an empty directory behind (#68).
-cask_apps=$(cat "$TEST_ROOT"/setup/cask-apps*.tsv | awk -F '\t' '!/^#/ && NF >= 2')
+cask_apps=$(awk -F '\t' '!/^#/ && NF >= 2' "$TEST_ROOT"/setup/cask-apps*.tsv)
 while IFS=$'\t' read -r _ bundle_path; do
   mkdir -p "$apps_root$bundle_path/Contents"
   : > "$apps_root$bundle_path/Contents/Info.plist"
