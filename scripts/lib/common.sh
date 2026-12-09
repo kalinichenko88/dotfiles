@@ -280,7 +280,7 @@ dotfiles_merge_json() {
   # would skip the backup, and the mv below would write inside a directory or
   # replace the link. dotfiles_link already treats these as a conflict.
   if dotfiles_path_exists "$target" && [ ! -f "$target" ]; then
-    dotfiles_die "merge target exists and is not a regular file: $target"
+    dotfiles_die "merge target is not a regular file, move it away by hand: $target"
     return 1
   fi
   if [ "${DRY_RUN:-0}" = 1 ]; then

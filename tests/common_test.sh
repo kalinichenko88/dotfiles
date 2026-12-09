@@ -106,6 +106,12 @@ if dotfiles_merge_json agterm/settings.json "$tmp/home/merge-link.json" >/dev/nu
 fi
 [ -L "$tmp/home/merge-link.json" ] || fail 'a merge replaced a dangling symlink'
 assert_equals "$tmp/nowhere.json" "$(readlink "$tmp/home/merge-link.json")"
+# The refusal comes before the temporary file and before the dry run returns.
+[ -z "$(find "$tmp/home" -maxdepth 1 -name '.dotfiles-merge.*' -print -quit)" ] || \
+  fail 'a refused merge left its temporary file behind'
+if DRY_RUN=1 dotfiles_merge_json agterm/settings.json "$tmp/home/merge-dir" >/dev/null 2>&1; then
+  fail 'a dry run accepted a directory as a merge target'
+fi
 
 # macOS ships no timeout(1), so this is hand-rolled; a broken version would hang
 # doctor on the first auth probe that never returns. Measured on its own rather

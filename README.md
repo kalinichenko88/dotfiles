@@ -77,6 +77,10 @@ FORCE=1 make config-install     # moves each conflict to <name>.backup.<timestam
 FORCE=1 make config-ssh         # or just the unit that was named
 ```
 
+The merged files — Docker config, agterm settings and Claude settings — take no
+`FORCE`. When one of them is a directory or a broken link, move it away by hand
+and rerun.
+
 **4. Install what Homebrew cannot**
 
 The run prints the checklist from `setup/manual-checks.tsv` — the CLIs that ship
@@ -221,7 +225,8 @@ Units: `dev-dirs`, `git`, `ssh`, `zsh`, `nvim`, `wezterm`, `agterm`, `gh`,
   and doctor warns.
 - Docker config, agterm settings and Claude settings are merged with `jq`
   rather than replaced, because other tools write to those files too. Unrelated keys survive, and a
-  file that does change is backed up first.
+  file that does change is backed up first. A directory or a broken link in
+  their place fails the merge, and `FORCE` does not move it.
 
 ## Machine-specific software
 
