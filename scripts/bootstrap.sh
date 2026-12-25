@@ -5,9 +5,11 @@ set -euo pipefail
 unset CDPATH
 SCRIPT_DIR=$(cd -P -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 
-# The common library path is derived from this script at runtime.
+# The library paths are derived from this script at runtime.
 # shellcheck disable=SC1091
 . "$SCRIPT_DIR/lib/common.sh"
+# shellcheck disable=SC1091
+. "$SCRIPT_DIR/lib/install.sh"
 
 trap dotfiles_cleanup_tmp EXIT
 
