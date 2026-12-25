@@ -32,13 +32,20 @@ for unit in $("$TEST_ROOT/scripts/bootstrap.sh" units); do
   assert_make_target "config-$unit" "./scripts/bootstrap.sh config $unit"
 done
 
-# preinstall runs before the repository exists locally, so it must clone over
-# HTTPS and point at the same destination the README documents.
+# preinstall runs before the repository exists locally, and the SSH key comes
+# from 1Password, which the bootstrap installs: the clone has to be HTTPS.
 [ -x "$TEST_ROOT/scripts/preinstall.sh" ] || fail 'preinstall.sh is not executable'
-assert_file_contains "$TEST_ROOT/scripts/preinstall.sh" \
-  'https://github.com/kalinichenko88/dotfiles.git'
-assert_file_excludes "$TEST_ROOT/scripts/preinstall.sh" \
-  'git clone git@'
+tmp=$(mktemp -d "${TMPDIR:-/tmp}/dotfiles-make.XXXXXX")
+trap 'rm -rf "$tmp"' EXIT
+mkdir "$tmp/bin"
+# shellcheck disable=SC2016
+printf '#!/bin/sh\nprintf "%%s\\n" "$*" >> "$GIT_STUB_LOG"\n' > "$tmp/bin/git"
+chmod +x "$tmp/bin/git"
+GIT_STUB_LOG="$tmp/git.log" DOTFILES_DESTINATION="$tmp/clone/dotfiles" \
+  PATH="$tmp/bin:$PATH" "$TEST_ROOT/scripts/preinstall.sh" > /dev/null
+assert_equals \
+  "clone https://github.com/kalinichenko88/dotfiles.git $tmp/clone/dotfiles" \
+  "$(cat "$tmp/git.log")"
 assert_file_contains "$TEST_ROOT/README.md" 'scripts/preinstall.sh | bash'
 
 # A target nobody can discover is a target nobody calls. The list comes from the

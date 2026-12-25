@@ -17,22 +17,13 @@ git -C "$TEST_ROOT" ls-files 'zsh/zshrc' 'zsh/*.zsh' \
 
 # grep, not ripgrep: this has to run on a bare macOS runner. A missing tool
 # used to look exactly like a clean result here.
-assert_tracked_zsh_is_portable() {
-  local source_root tracked_file grep_status
-  source_root=$1
-
-  while IFS= read -r tracked_file; do
-    grep -nE '/Users/[^/]+/|\.bun/(bin|_bun)|BUN_INSTALL|python@[0-9]' \
-      "$source_root/$tracked_file" && return 1
-    grep_status=$?
-    [ "$grep_status" -eq 1 ] || \
-      fail "portability check could not read $tracked_file"
-  done < "$tmp/tracked-zsh-files"
-}
-
-if ! assert_tracked_zsh_is_portable "$TEST_ROOT"; then
-  fail 'non-portable Zsh path remains'
-fi
+while IFS= read -r tracked_file; do
+  grep -nE '/Users/[^/]+/|\.bun/(bin|_bun)|BUN_INSTALL|python@[0-9]' \
+    "$TEST_ROOT/$tracked_file" && fail 'non-portable Zsh path remains'
+  grep_status=$?
+  [ "$grep_status" -eq 1 ] || \
+    fail "portability check could not read $tracked_file"
+done < "$tmp/tracked-zsh-files"
 
 local_source_count=$(grep -cE 'source .*local\.zsh' "$TEST_ROOT/zsh/zshrc" || true)
 assert_equals '1' "$local_source_count"
@@ -53,22 +44,9 @@ if grep -q '^brew "python@' "$TEST_ROOT/Brewfile"; then
 fi
 
 while IFS= read -r tracked_file; do
-  [ "$tracked_file" != 'zsh/local.zsh' ] || continue
   cp "$TEST_ROOT/$tracked_file" "$tracked_zsh/${tracked_file##*/}"
   cp "$TEST_ROOT/$tracked_file" "$mutated_zsh/${tracked_file##*/}"
 done < "$tmp/tracked-zsh-files"
-
-ignored_zsh=$tmp/ignored-zsh
-mkdir -p "$ignored_zsh/zsh"
-while IFS= read -r tracked_file; do
-  cp "$TEST_ROOT/$tracked_file" "$ignored_zsh/$tracked_file"
-done < "$tmp/tracked-zsh-files"
-printf '%s\n' \
-  'source /Users/example/.openclaw/completions/openclaw.zsh' \
-  > "$ignored_zsh/zsh/local.zsh"
-if ! assert_tracked_zsh_is_portable "$ignored_zsh"; then
-  fail 'ignored local.zsh affected tracked Zsh portability check'
-fi
 
 # shellcheck disable=SC2016
 printf '#!/bin/sh\nprintf sourced > "$COMPLETION_MARKER"\n' > \

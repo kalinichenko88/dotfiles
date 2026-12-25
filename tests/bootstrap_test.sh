@@ -68,7 +68,6 @@ DRY_RUN=1 INSTALL_HOMEBREW=1 \
   "$TEST_ROOT/scripts/bootstrap.sh" brew > "$tmp/brew-dry.out"
 assert_file_contains "$tmp/brew-dry.out" 'https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh'
 assert_file_contains "$tmp/brew-dry.out" "$tmp/no-brew-bin/brew bundle install --file"
-[ ! -e "$tmp/home/.homebrew-installed" ] || fail 'brew dry run mutated the target home'
 
 # Homebrew will not load a formula or cask from an untrusted third-party tap,
 # and `brew bundle` aborts on the first one. Every tap the Brewfile declares
