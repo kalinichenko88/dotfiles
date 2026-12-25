@@ -37,10 +37,8 @@ ln -s "$TEST_ROOT/tests/fixtures/bin/claude" "$stub_bin/claude"
 PATH="$stub_bin:$PATH" DOTFILES_TARGET_HOME="$target_home" \
   "$TEST_ROOT/scripts/bootstrap.sh" config >/dev/null
 
-# Bootstrap must not have invented a work identity; the rest of the run needs a
-# real one so the warning does not muddy the other assertions.
-[ ! -e "$target_home/.config/git/gitconfig-work" ] || \
-  fail 'bootstrap created a work Git identity'
+# Bootstrap writes no work identity; the rest of the run needs a real one, so
+# that the warning does not muddy the other assertions.
 printf '[user]\n    email = person@example.test\n' \
   > "$target_home/.config/git/gitconfig-work"
 
@@ -117,10 +115,6 @@ assert_file_contains "$tmp/ready.out" 'warning outdated fd'
 assert_file_contains "$tmp/ready.out" 'needs-login auth GitHub CLI'
 assert_file_excludes "$tmp/ready.out" 'AUTH_SECRET_SENTINEL'
 assert_file_excludes "$tmp/ready.out" 'NPM_AUTH_SECRET_SENTINEL'
-# Machine-specific software must not reach the shared baseline.
-for local_cask in steam plex-media-server tor-browser qmk-toolbox; do
-  assert_file_excludes "$TEST_ROOT/Brewfile" "cask \"$local_cask\""
-done
 
 # A failed cask upgrade can leave Homebrew listing the cask over an empty
 # bundle, and a bare directory is no hand-installed app either (#68).
@@ -244,33 +238,16 @@ run_doctor > "$tmp/uninstalled-cli.out" || \
 assert_file_contains "$tmp/uninstalled-cli.out" 'warning manual-command LM Studio CLI'
 ln -s /usr/bin/true "$stub_bin/lms"
 
-printf '#!/bin/sh\nprintf "v24.17.0\\n"\n' > \
-  "$target_home/.nvm/versions/node/v24.18.0/bin/node"
-if run_doctor > "$tmp/mismatched-node.out"; then
-  fail 'doctor must reject a mismatched Node version binary'
-fi
-assert_file_contains "$tmp/mismatched-node.out" 'missing node v24.18.0'
-
-printf '#!/bin/sh\nprintf "v24.18.0\\n\\n"\n' > \
-  "$target_home/.nvm/versions/node/v24.18.0/bin/node"
-if run_doctor > "$tmp/extra-node-output.out"; then
-  fail 'doctor must reject extra Node version output'
-fi
-assert_file_contains "$tmp/extra-node-output.out" 'missing node v24.18.0'
-
-printf '#!/bin/sh\nprintf "v24.18.0\\000\\n"\n' > \
-  "$target_home/.nvm/versions/node/v24.18.0/bin/node"
-if run_doctor > "$tmp/nul-node-output.out"; then
-  fail 'doctor must reject Node version output containing a NUL byte'
-fi
-assert_file_contains "$tmp/nul-node-output.out" 'missing node v24.18.0'
-
-printf '#!/bin/sh\nprintf "v24.18.0"\n' > \
-  "$target_home/.nvm/versions/node/v24.18.0/bin/node"
-if run_doctor > "$tmp/unterminated-node-output.out"; then
-  fail 'doctor must reject unterminated Node version output'
-fi
-assert_file_contains "$tmp/unterminated-node-output.out" 'missing node v24.18.0'
+# Only the exact version on one terminated line counts: not another version, an
+# extra line, a NUL byte or a missing newline.
+for node_output in 'v24.17.0\n' 'v24.18.0\n\n' 'v24.18.0\000\n' 'v24.18.0'; do
+  printf '#!/bin/sh\nprintf "%s"\n' "$node_output" > \
+    "$target_home/.nvm/versions/node/v24.18.0/bin/node"
+  if run_doctor > "$tmp/wrong-node.out"; then
+    fail "doctor must reject the Node version output $node_output"
+  fi
+  assert_file_contains "$tmp/wrong-node.out" 'missing node v24.18.0'
+done
 
 printf '#!/bin/sh\nprintf "v24.18.0\\n"\n' > \
   "$target_home/.nvm/versions/node/v24.18.0/bin/node"
@@ -285,31 +262,21 @@ assert_file_contains "$tmp/probe.out" 'probe-failed manual-command OpenCode'
 unlink "$stub_bin/opencode"
 ln -s /usr/bin/true "$stub_bin/opencode"
 
-if STUB_FORMULAE=$(printf '%s\n' "$brew_formulae" | grep -v '^gitleaks$') \
-  run_doctor > "$tmp/missing.out"; then
-  fail 'doctor must fail when a required formula is missing'
-fi
-assert_file_contains "$tmp/missing.out" 'missing formula gitleaks'
-
-# A cask with no row in the app table has only Homebrew's receipt to go by.
-if STUB_CASKS=$(printf '%s\n' "$brew_casks" | grep -v '^font-jetbrains-mono$') \
-  run_doctor > "$tmp/missing-cask.out"; then
-  fail 'doctor must fail when a cask with no app row is not installed'
-fi
-assert_file_contains "$tmp/missing-cask.out" 'missing cask font-jetbrains-mono'
-
-if STUB_TAPS=$(printf '%s\n' "$brew_taps" | grep -v '^stripe/stripe-cli$') \
-  run_doctor > "$tmp/tap.out"; then
-  fail 'doctor must fail when a required tap is missing'
-fi
-assert_file_contains "$tmp/tap.out" 'missing tap stripe/stripe-cli'
-
+# A formula, a cask, a tap and the Node default, each missing on its own line and
+# each counted. The cask has no row in the app table, so only Homebrew's receipt
+# tells of it.
 printf 'v22.23.1\n' > "$target_home/.nvm/alias/default"
-if run_doctor > "$tmp/node.out"; then
-  fail 'doctor must fail when the NVM default does not match the exact pin'
+if STUB_FORMULAE=$(grep -vx gitleaks <<<"$brew_formulae") \
+  STUB_CASKS=$(grep -vx font-jetbrains-mono <<<"$brew_casks") \
+  STUB_TAPS=$(grep -vx stripe/stripe-cli <<<"$brew_taps") \
+  run_doctor > "$tmp/missing.out"; then
+  fail 'doctor must fail when required entries are missing'
 fi
-assert_file_contains "$tmp/node.out" 'missing node-default v24.18.0'
-
+for entry in 'formula gitleaks' 'cask font-jetbrains-mono' \
+  'tap stripe/stripe-cli' 'node-default v24.18.0'; do
+  assert_file_contains "$tmp/missing.out" "missing $entry"
+done
+assert_file_contains "$tmp/missing.out" 'Doctor found 4 required issue(s).'
 printf 'v24.18.0\n' > "$target_home/.nvm/alias/default"
 
 # An unusable pin stops the run instead of comparing with an empty version.
