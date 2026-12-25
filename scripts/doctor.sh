@@ -102,35 +102,26 @@ EOF
 }
 
 check_node() {
-  local node_version default_alias expected_default node_path node_version_output
-  expected_default=
-  while IFS= read -r node_version; do
-    case "$node_version" in
-      ''|'#'*) continue ;;
-    esac
-    # There is one NVM default alias, so only the first pin can claim it.
-    [ -n "$expected_default" ] || expected_default=$node_version
-    node_path=$DOTFILES_TARGET_HOME/.nvm/versions/node/$node_version/bin/node
-    node_version_output=$doctor_tmp/node-version.$RANDOM
-    if [ -x "$node_path" ] && \
-      dotfiles_run_with_timeout 5 \
-        "$node_path" --version > "$node_version_output" 2>/dev/null && \
-      cmp -s <(printf '%s\n' "$node_version") "$node_version_output"; then
-      doctor_status present node "$node_version"
-    else
-      doctor_missing node "$node_version"
-    fi
-  done < "$DOTFILES_ROOT/setup/node-versions.txt"
+  local default_alias node_path node_version_output
+  node_path=$DOTFILES_TARGET_HOME/.nvm/versions/node/$NODE_VERSION/bin/node
+  node_version_output=$doctor_tmp/node-version
+  if [ -x "$node_path" ] && \
+    dotfiles_run_with_timeout 5 \
+      "$node_path" --version > "$node_version_output" 2>/dev/null && \
+    cmp -s <(printf '%s\n' "$NODE_VERSION") "$node_version_output"; then
+    doctor_status present node "$NODE_VERSION"
+  else
+    doctor_missing node "$NODE_VERSION"
+  fi
 
-  [ -n "$expected_default" ] || return 0
   default_alias=
   if [ -f "$DOTFILES_TARGET_HOME/.nvm/alias/default" ]; then
     default_alias=$(sed -n '1p' "$DOTFILES_TARGET_HOME/.nvm/alias/default")
   fi
-  if [ "$default_alias" = "$expected_default" ]; then
-    doctor_status present node-default "$expected_default"
+  if [ "$default_alias" = "$NODE_VERSION" ]; then
+    doctor_status present node-default "$NODE_VERSION"
   else
-    doctor_missing node-default "$expected_default"
+    doctor_missing node-default "$NODE_VERSION"
   fi
 }
 
@@ -368,6 +359,7 @@ main() {
       return 1
       ;;
   esac
+  dotfiles_load_tool_versions
   dotfiles_make_tmp dotfiles-doctor
   doctor_tmp=$DOTFILES_TMP
 

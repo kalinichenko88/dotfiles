@@ -39,6 +39,12 @@ assert_file_excludes "$tmp/output" 'cask "umputun/apps/agterm"'
 assert_file_contains "$tmp/output" 'node-source-only	v20.0.0'
 assert_file_excludes "$tmp/output" 'v24.18.0'
 
+PATH="$TEST_ROOT/tests/fixtures/bin:/usr/bin:/bin" \
+  TMPDIR="$tmp/tmp" DOTFILES_TARGET_HOME="$tmp/no-node-home" \
+  "$TEST_ROOT/scripts/inventory.sh" compare > "$tmp/no-node"
+assert_file_contains "$tmp/no-node" 'node-manifest-only	v24.18.0'
+assert_file_excludes "$tmp/no-node" 'node-source-only'
+
 [ -z "$(find "$tmp/tmp" -mindepth 1 -print -quit)" ] || \
   fail 'inventory temporary snapshot was not removed'
 

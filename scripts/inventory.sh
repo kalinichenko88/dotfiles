@@ -56,30 +56,21 @@ print_brew_differences() {
 }
 
 print_node_inventory() {
-  local desired_file installed_file node_root node_dir node_version
-  desired_file=$inventory_tmp/node-desired
-  installed_file=$inventory_tmp/node-installed
+  local node_root node_dir installed
   node_root=$DOTFILES_TARGET_HOME/.nvm/versions/node
 
-  grep -Ev '^[[:space:]]*(#|$)' "$DOTFILES_ROOT/setup/node-versions.txt" \
-    | sort -u > "$desired_file"
-  : > "$installed_file"
-  if [ -d "$node_root" ]; then
-    for node_dir in "$node_root"/*; do
-      [ -d "$node_dir" ] || continue
-      basename -- "$node_dir"
-    done | sort -u > "$installed_file"
-  fi
-
-  comm -23 "$desired_file" "$installed_file" | while IFS= read -r node_version; do
-    [ -n "$node_version" ] && printf 'node-manifest-only\t%s\n' "$node_version"
-  done
-  comm -13 "$desired_file" "$installed_file" | while IFS= read -r node_version; do
-    [ -n "$node_version" ] && printf 'node-source-only\t%s\n' "$node_version"
+  [ -d "$node_root/$NODE_VERSION" ] || \
+    printf 'node-manifest-only\t%s\n' "$NODE_VERSION"
+  for node_dir in "$node_root"/*; do
+    [ -d "$node_dir" ] || continue
+    installed=$(basename -- "$node_dir")
+    [ "$installed" = "$NODE_VERSION" ] || \
+      printf 'node-source-only\t%s\n' "$installed"
   done
 }
 
 compare_inventory() {
+  dotfiles_load_tool_versions
   create_brew_snapshot
 
   printf 'Homebrew manifest comparison\n'

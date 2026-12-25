@@ -73,7 +73,7 @@ and rerun.
 ## Update
 
 `make update` fast-forwards this checkout, refreshes Homebrew, reapplies both
-Brewfiles, the pinned Node manifest and every configuration unit, upgrades
+Brewfiles, the pinned NVM and Node versions and every configuration unit, upgrades
 packages, and finishes with a `doctor` pass. A step that fails is recorded and
 the run continues, the same way bootstrap behaves: an offline `brew update` must
 not cost this machine the configuration it was about to apply. It applies
