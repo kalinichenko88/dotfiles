@@ -1,0 +1,51 @@
+#!/bin/bash
+
+# The NVM and Node layer. Only bootstrap.sh sources this file, after common.sh
+# and install.sh. It also defines print_manual_command_checks, which this file
+# calls.
+
+install_node() {
+  export NVM_DIR=$DOTFILES_TARGET_HOME/.nvm
+
+  if [ "${DRY_RUN:-0}" = 1 ]; then
+    dotfiles_print_command source "$NVM_DIR/nvm.sh"
+  else
+    # NVM is installed into the selected target home.
+    # shellcheck disable=SC1091
+    . "$NVM_DIR/nvm.sh"
+  fi
+
+  dotfiles_run nvm install "$NODE_VERSION"
+  dotfiles_run nvm alias default "$NODE_VERSION"
+}
+
+install_tools() {
+  local nvm_dir nvm_url existing_origin
+  nvm_dir=$DOTFILES_TARGET_HOME/.nvm
+  nvm_url=https://github.com/nvm-sh/nvm.git
+  # Explicit, because run_step calls this with errexit suspended.
+  dotfiles_load_tool_versions || return 1
+
+  if [ "${DRY_RUN:-0}" != 1 ] && ! command -v git >/dev/null 2>&1; then
+    dotfiles_die 'git is required to install user-space tools; run the Brew layer first'
+    return 1
+  fi
+
+  if [ -e "$nvm_dir" ] && [ ! -d "$nvm_dir/.git" ]; then
+    dotfiles_die "NVM destination exists but is not a Git checkout: $nvm_dir"
+    return 1
+  fi
+  if [ -d "$nvm_dir/.git" ]; then
+    if ! existing_origin=$(git -C "$nvm_dir" remote get-url origin 2>/dev/null) || \
+      [ "$existing_origin" != "$nvm_url" ]; then
+      dotfiles_die 'NVM checkout has an unexpected origin'
+      return 1
+    fi
+    dotfiles_run git -C "$nvm_dir" fetch --tags --force origin
+  else
+    dotfiles_run git clone "$nvm_url" "$nvm_dir"
+  fi
+  dotfiles_run git -C "$nvm_dir" checkout --detach "$NVM_VERSION"
+  install_node
+  print_manual_command_checks
+}

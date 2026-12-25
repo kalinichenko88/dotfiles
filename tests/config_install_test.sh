@@ -290,8 +290,6 @@ EOF
 # in through `gh config set` and nothing must symlink over it.
 [ -L "$target_home/.config/gh/config.yml" ] && \
   fail 'gh config must not be symlinked; gh writes to it'
-grep -q 'gh config set' "$TEST_ROOT/scripts/bootstrap.sh" || \
-  fail 'gh preferences are no longer applied'
 
 # The real gh, aimed by HOME at a stand-in for the developer's home: the
 # preferences belong in the target home, and a test run must not rewrite the
