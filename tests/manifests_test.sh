@@ -49,8 +49,8 @@ for local_manifest in Brewfile.local setup/cask-apps.local.tsv \
   fi
 done
 
-node_versions=$(grep -Ev '^[[:space:]]*(#|$)' "$TEST_ROOT/setup/node-versions.txt")
-assert_equals 'v24.18.0' "$node_versions"
+assert_equals 'NVM_VERSION=v0.40.3
+NODE_VERSION=v24.18.0' "$(grep -Ev '^[[:space:]]*(#|$)' "$TEST_ROOT/setup/tool-versions.env")"
 awk -F '\t' 'NF && $1 !~ /^#/ && NF != 2 { exit 1 }' \
   "$TEST_ROOT/setup/cask-apps.tsv" || fail 'invalid cask-apps.tsv'
 awk -F '\t' 'NF && $1 !~ /^#/ && NF != 3 { exit 1 }' \

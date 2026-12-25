@@ -64,6 +64,22 @@ dotfiles_die() {
   return 1
 }
 
+# Sets NVM_VERSION and NODE_VERSION from the tracked pins. The character class
+# is the validation: an unsafe or malformed value simply does not match,
+# leaving the variable empty.
+dotfiles_load_tool_versions() {
+  local pins=$DOTFILES_ROOT/setup/tool-versions.env name
+  NVM_VERSION=$(sed -n 's/^NVM_VERSION=\([A-Za-z0-9._-]*\)$/\1/p' "$pins")
+  NODE_VERSION=$(sed -n 's/^NODE_VERSION=\([A-Za-z0-9._-]*\)$/\1/p' "$pins")
+  export NVM_VERSION NODE_VERSION
+  for name in NVM_VERSION NODE_VERSION; do
+    if [ -z "${!name}" ]; then
+      dotfiles_die "setup/tool-versions.env has no usable $name"
+      return 1
+    fi
+  done
+}
+
 # Private scratch directory plus its cleanup. An unset DOTFILES_TMP makes the
 # removal a no-op on its own, so the trap needs no further guarding.
 dotfiles_make_tmp() {

@@ -165,6 +165,28 @@ fi
 assert_file_contains "$tmp/agterm-two-values.out" 'missing config agterm-settings'
 cp "$tmp/agterm-settings.json" "$agterm_settings"
 
+# A tracked string that drifted to a longer one is a value the next bootstrap
+# rewrites, so it is missing in each merged file (#51). What other tools add
+# around the tracked values is not drift.
+while IFS='|' read -r label file drift addition; do
+  merged=$target_home/$file
+  cp "$merged" "$tmp/merged.json"
+  jq "$drift" "$tmp/merged.json" > "$merged"
+  if run_doctor > "$tmp/merged-drift.out"; then
+    fail "a tracked string that grew longer must fail doctor: $label"
+  fi
+  assert_file_contains "$tmp/merged-drift.out" "missing config $label"
+  jq "$addition" "$tmp/merged.json" > "$merged"
+  run_doctor > "$tmp/merged-addition.out" || \
+    fail "values other tools add must not fail doctor: $label"
+  assert_file_contains "$tmp/merged-addition.out" "present config $label"
+  cp "$tmp/merged.json" "$merged"
+done <<'EOF'
+docker|.docker/config.json|.currentContext += "-arm"|.auths = {} | .cliPluginsExtraDirs |= ["/other"] + .
+agterm-settings|Library/Application Support/agterm/settings.json|.fontFamily += " Nerd Font"|.other = 1
+claude-settings|.claude/settings.json|.hooks.PreToolUse[0].hooks[0].command += ".old"|.hooks.PreToolUse |= [{"matcher": "Edit", "hooks": []}] + .
+EOF
+
 # Installed is not enough: a disabled plugin injects no rules and loads no skills.
 assert_file_contains "$tmp/ready.out" 'present config claude-plugin'
 if STUB_CLAUDE_PLUGINS=$(jq '.[0].enabled = false' <<<"$claude_plugins") \
@@ -310,6 +332,15 @@ run_doctor > "$tmp/marked.out" || \
   fail 'the completion marker must not make a hand-installed cask fail doctor'
 assert_file_contains "$tmp/marked.out" 'present-manual cask obsidian'
 assert_file_excludes "$tmp/marked.out" 'brew-bundle'
+
+# An unusable pin stops the run instead of comparing with an empty version.
+mkdir -p "$tmp/pins-root/setup"
+printf 'NVM_VERSION=v1\n' > "$tmp/pins-root/setup/tool-versions.env"
+if DOTFILES_ROOT="$tmp/pins-root" run_doctor > "$tmp/pins.out" 2> "$tmp/pins.err"; then
+  fail 'doctor must refuse an unusable pin'
+fi
+assert_file_contains "$tmp/pins.err" 'has no usable NODE_VERSION'
+[ ! -s "$tmp/pins.out" ] || fail 'doctor went on after an unusable pin'
 
 [ -z "$(find "$tmp/doctor-tmp" -mindepth 1 -print -quit)" ] || \
   fail 'doctor temporary directories were not removed'

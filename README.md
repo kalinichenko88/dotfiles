@@ -65,8 +65,8 @@ make update
 ```
 
 It fast-forwards this checkout, refreshes Homebrew, reapplies both Brewfiles,
-the pinned Node manifest and every configuration unit, upgrades packages, and
-finishes with a `doctor` pass.
+the pinned NVM and Node versions and every configuration unit, upgrades
+packages, and finishes with a `doctor` pass.
 
 ## Commands
 

@@ -59,17 +59,6 @@ check_platform() {
   fi
 }
 
-# The character class is the validation: an unsafe or malformed value simply
-# does not match, leaving NVM_VERSION empty.
-load_tool_versions() {
-  NVM_VERSION=$(sed -n 's/^NVM_VERSION=\([A-Za-z0-9._-]*\)$/\1/p' \
-    "$DOTFILES_ROOT/setup/tool-versions.env")
-  if [ -z "$NVM_VERSION" ]; then
-    dotfiles_die 'setup/tool-versions.env has no usable NVM_VERSION'
-    return 1
-  fi
-}
-
 install_homebrew() {
   local brew_command installer installer_url
   installer_url=https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh
@@ -199,9 +188,7 @@ cleanup_workstation() {
   dotfiles_run "$DOTFILES_BREW_COMMAND" bundle cleanup --file "$combined"
 }
 
-install_node_versions() {
-  local node_version node_versions_file
-  node_versions_file=$DOTFILES_ROOT/setup/node-versions.txt
+install_node() {
   export NVM_DIR=$DOTFILES_TARGET_HOME/.nvm
 
   if [ "${DRY_RUN:-0}" = 1 ]; then
@@ -212,13 +199,8 @@ install_node_versions() {
     . "$NVM_DIR/nvm.sh"
   fi
 
-  while IFS= read -r node_version || [ -n "$node_version" ]; do
-    case "$node_version" in
-      ''|'#'*) continue ;;
-    esac
-    dotfiles_run nvm install "$node_version"
-    dotfiles_run nvm alias default "$node_version"
-  done < "$node_versions_file"
+  dotfiles_run nvm install "$NODE_VERSION"
+  dotfiles_run nvm alias default "$NODE_VERSION"
 }
 
 print_manual_command_checks() {
@@ -467,7 +449,8 @@ install_tools() {
   local nvm_dir nvm_url existing_origin
   nvm_dir=$DOTFILES_TARGET_HOME/.nvm
   nvm_url=https://github.com/nvm-sh/nvm.git
-  load_tool_versions
+  # Explicit, because run_step calls this with errexit suspended.
+  dotfiles_load_tool_versions || return 1
 
   if [ "${DRY_RUN:-0}" != 1 ] && ! command -v git >/dev/null 2>&1; then
     dotfiles_die 'git is required to install user-space tools; run the Brew layer first'
@@ -489,7 +472,7 @@ install_tools() {
     dotfiles_run git clone "$nvm_url" "$nvm_dir"
   fi
   dotfiles_run git -C "$nvm_dir" checkout --detach "$NVM_VERSION"
-  install_node_versions
+  install_node
   print_manual_command_checks
 }
 

@@ -26,6 +26,27 @@ assert_file_excludes "$tmp/tools.out" '.bun'
 assert_file_excludes "$tmp/tools.out" 'ohmyzsh'
 [ ! -e "$tmp/home/.nvm" ] || fail 'tools dry run mutated the target home'
 
+# A missing or unsafe pin stops the tools step before it runs anything. `all`
+# needs one case of its own: run_step suspends errexit there.
+mkdir -p "$tmp/pins-root/setup"
+while read -r command pins; do
+  printf '%b\n' "$pins" > "$tmp/pins-root/setup/tool-versions.env"
+  if DRY_RUN=1 DOTFILES_ROOT="$tmp/pins-root" DOTFILES_TARGET_HOME="$tmp/home" \
+    DOTFILES_HOMEBREW_BIN="$TEST_ROOT/tests/fixtures/bin/brew" \
+    "$TEST_ROOT/scripts/bootstrap.sh" "$command" \
+    > "$tmp/pins.out" 2> "$tmp/pins.err"; then
+    fail "$command accepted unusable pins: $pins"
+  fi
+  assert_file_contains "$tmp/pins.err" 'tool-versions.env has no usable N'
+  assert_file_excludes "$tmp/pins.out" 'nvm'
+done <<'EOF'
+tools NVM_VERSION=v1
+tools NODE_VERSION=v1
+tools NVM_VERSION=v1 id\nNODE_VERSION=v1
+tools NVM_VERSION=v1\nNODE_VERSION=v1;id
+all NVM_VERSION=v1\nNODE_VERSION=v1;id
+EOF
+
 DRY_RUN=1 DOTFILES_TARGET_HOME="$tmp/home" \
   "$TEST_ROOT/scripts/bootstrap.sh" all > "$tmp/all.out"
 assert_file_contains "$tmp/all.out" 'scripts/doctor.sh'
