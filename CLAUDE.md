@@ -86,7 +86,9 @@ Breaking any of these fails `make test`, so fix the cause rather than the test:
   to `zsh/local.zsh`.
 - Every tap the `Brewfile` declares must be passed to `brew trust --tap` before
   `brew bundle` runs. Homebrew refuses untrusted third-party taps and bundle
-  aborts on the first one, which blocks a first run entirely.
+  aborts on the first one, which blocks a first run entirely. `cleanup` must
+  mark the same taps `trusted: true` in the manifest it generates: `brew bundle
+  cleanup` resets the trust store to what that file declares (#74).
 - A failing config unit must not stop the units after it: `ssh` precedes `zsh`,
   and stopping there leaves a new machine with no shell configuration.
 - Inside a unit, a refused link, JSON merge, gh preference or project

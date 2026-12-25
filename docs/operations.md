@@ -108,6 +108,9 @@ It reads `Brewfile` and `Brewfile.local` together, so software declared for this
 machine only is safe. It is never part of `make update`: a package missing from
 a manifest is far more often an oversight than a decision.
 
+Cleanup also resets Homebrew's trust store. The taps that the two files declare
+stay trusted; trust that you gave by hand to anything else is removed.
+
 ## Safety
 
 - `DRY_RUN=1` prints mutation commands instead of running them.

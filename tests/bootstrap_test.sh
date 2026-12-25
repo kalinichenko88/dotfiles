@@ -92,6 +92,30 @@ FORCE=1 cleanup_env "$TEST_ROOT/scripts/bootstrap.sh" cleanup \
   > "$tmp/cleanup-force.out"
 assert_file_contains "$tmp/cleanup-force.out" 'bundle cleanup --force --file'
 
+# Homebrew resets its trust store to what the manifest declares trusted, before
+# it uninstalls anything. A tap missing here is refused until the next bootstrap.
+mkdir -p "$tmp/trust-root"
+cp "$TEST_ROOT/Brewfile" "$tmp/trust-root/Brewfile"
+printf '%s\n' 'tap "local/declared"' 'brew "local/implied/tool"' \
+  > "$tmp/trust-root/Brewfile.local"
+for force in 0 1; do
+  DOTFILES_ROOT="$tmp/trust-root" DRY_RUN=0 FORCE=$force \
+    BREW_STUB_CLEANUP_MANIFEST="$tmp/cleanup-manifest" \
+    DOTFILES_HOMEBREW_BIN="$TEST_ROOT/tests/fixtures/bin/brew" \
+    DOTFILES_TARGET_HOME="$tmp/home" \
+    "$TEST_ROOT/scripts/bootstrap.sh" cleanup > "$tmp/cleanup-trust.out"
+  while IFS= read -r tap; do
+    assert_file_contains "$tmp/cleanup-manifest" "tap \"$tap\", trusted: true"
+  done < <(sed -n -E 's/^tap "([^"]+)".*/\1/p' "$TEST_ROOT/Brewfile"
+    printf '%s\n' local/declared local/implied)
+  # Without the packages next to the taps, Homebrew would uninstall them all.
+  for package in 'brew "fd"' 'brew "local/implied/tool"'; do
+    assert_file_contains "$tmp/cleanup-manifest" "$package"
+  done
+  assert_file_excludes "$tmp/cleanup-manifest" 'tap "fd"'
+  rm "$tmp/cleanup-manifest"
+done
+
 # An empty manifest must stop the run, not uninstall the whole machine.
 mkdir -p "$tmp/empty-root"
 : > "$tmp/empty-root/Brewfile"
