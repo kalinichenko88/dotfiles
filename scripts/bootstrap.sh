@@ -186,9 +186,8 @@ cleanup_workstation() {
     dotfiles_die 'refusing to clean up: the combined manifest declares nothing'
     return 1
   fi
-  taps=$(brewfile_taps "$combined")
-  [ -z "$taps" ] || printf '%s\n' "$taps" |
-    sed 's/.*/tap "&", trusted: true/' >> "$combined"
+  taps=$(brewfile_taps "$combined" | sed 's/.*/tap "&", trusted: true/')
+  printf '%s\n' "$taps" >> "$combined"
 
   if [ "${FORCE:-0}" = 1 ]; then
     dotfiles_run "$DOTFILES_BREW_COMMAND" bundle cleanup --force --file "$combined"
