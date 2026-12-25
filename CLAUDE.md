@@ -35,16 +35,19 @@ diffs). Machine-specific software belongs in the gitignored `Brewfile.local`,
   itself, and it refuses outright if that combined manifest is empty.
 - `scripts/doctor.sh` — read-only verification, exit 1 on required failures
 - `scripts/inventory.sh compare` — read-only drift report, the reverse of doctor
-- `scripts/lib/common.sh` — link/copy/backup primitives, `dotfiles_manifest`
+- `scripts/lib/common.sh` — shared with doctor and inventory: `dotfiles_manifest`
   (tracked manifest plus its `.local` sibling), `dotfiles_links` (the symlink
   table), `dotfiles_brewfile_records` (the one Brewfile parser),
-  `dotfiles_merge_json` (tracked JSON into a file other tools also write),
   `dotfiles_make_tmp`, `dotfiles_run_with_timeout` (macOS ships no `timeout(1)`;
   without it a hanging auth probe hangs doctor), `dotfiles_launch_daemon_sysctls`
   and `dotfiles_sysctl_reaches` (one test of a daemon's values for bootstrap and
   doctor), and `DOTFILES_LAUNCH_DAEMONS_DIR`
   — `/Library/LaunchDaemons` only when the target home is `$HOME`, empty for any
   other, so tests and other target homes never reach the system-wide step
+- `scripts/lib/install.sh` — the functions that write configuration: link,
+  backup, prune, dry run, and `dotfiles_merge_json` (tracked JSON into a file
+  other tools also write). Only `bootstrap.sh` sources it, after `common.sh`;
+  doctor and inventory must not
 - `setup/links.tsv` — `unit`, `label`, `source`, `target-under-home`. bootstrap
   installs these rows, doctor verifies the same rows. A new symlinked config is
   a line here, not an edit in two scripts.

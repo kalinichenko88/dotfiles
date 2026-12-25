@@ -8,6 +8,8 @@ set -eu
 
 # shellcheck disable=SC1091
 . "$TEST_ROOT/scripts/lib/common.sh"
+# shellcheck disable=SC1091
+. "$TEST_ROOT/scripts/lib/install.sh"
 
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/dotfiles-common.XXXXXX")
 trap 'rm -rf "$tmp"' EXIT
