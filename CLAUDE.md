@@ -20,19 +20,19 @@ diffs). Machine-specific software belongs in the gitignored `Brewfile.local`,
 ## Code Layout
 
 - `scripts/preinstall.sh` — runs *before* this repository exists locally, piped
-  from raw.githubusercontent. Command Line Tools, then an **HTTPS** clone: the
-  SSH key comes from 1Password, which the bootstrap installs from the Brewfile
-  in here, so requiring SSH to clone would be a loop. Never change it to `git@`.
+  from raw.githubusercontent. Command Line Tools, then an **HTTPS** clone.
+  Never change it to `git@`: see [Bootstrap](docs/operations.md#bootstrap).
 - `scripts/bootstrap.sh {all|brew|tools|config [unit]|update|cleanup|units}` —
   the only thing that writes anything. Steps run through `run_step`: a failure is recorded,
   the run continues, and `report_failed_steps` exits non-zero at the end. Note
   that `run_step` suspends `set -e` inside the function it calls, so a function
   invoked that way must return non-zero explicitly where it matters (see
   `verify_target`, which would otherwise write its marker after doctor failed).
-  `cleanup` is the only subcommand that uninstalls; it feeds `brew bundle
-  cleanup` the tracked and `.local` manifests concatenated, because pointing it
-  at the tracked file alone would remove everything the machine declares for
-  itself, and it refuses outright if that combined manifest is empty.
+  `cleanup` is the only subcommand that uninstalls. It must read the tracked
+  and `.local` Brewfiles together, and refuse a result with no `brew` or `cask`
+  line: see
+  [Inventory and cleanup](docs/operations.md#inventory-and-cleanup) and
+  [Safety](docs/operations.md#safety).
 - `scripts/doctor.sh` — read-only verification, exit 1 on required failures
 - `scripts/inventory.sh compare` — read-only drift report, the reverse of doctor
 - `scripts/lib/common.sh` — shared with doctor and inventory: `dotfiles_manifest`
@@ -57,27 +57,27 @@ diffs). Machine-specific software belongs in the gitignored `Brewfile.local`,
   `tests/fixtures/claude-plugin-list.json`, and a `settings.json` as agterm
   writes it in `tests/fixtures/agterm-settings.json`
 
-Config units for `make config-<unit>`: `dev-dirs`, `git`, `ssh`, `zsh`, `nvim`,
-`wezterm`, `agterm`, `gh`, `starship`, `docker`, `claude`. The ordered list lives once, in
-`CONFIG_UNITS` in `scripts/bootstrap.sh`; the Makefile and the tests ask for it
-with `./scripts/bootstrap.sh units`. `make help` is generated the same way — from
+`CONFIG_UNITS` in `scripts/bootstrap.sh` holds the ordered list of config units
+for `make config-<unit>`; the Makefile and the tests ask for it with
+`./scripts/bootstrap.sh units`. `make help` is generated the same way — from
 the `## description` on each target — and `tests/make_interface_test.sh` fails on
-a target that carries none, so an entry point cannot ship undiscoverable. A unit with a `config_<unit>` function runs
-it; anything else is defined entirely by its rows in `setup/links.tsv`.
+a target that carries none, so an entry point cannot ship undiscoverable. A unit
+with a `config_<unit>` function runs it; anything else is defined entirely by its
+rows in `setup/links.tsv`.
 
-CI (`.github/workflows/ci.yml`) runs shellcheck, `make test` on macOS, and
-gitleaks over the commits of each push and pull request.
+CI (`.github/workflows/ci.yml`) runs on each push to `main` and each pull
+request: shellcheck, `make test` on macOS, and gitleaks over the commits of that
+push or pull request.
 
 ## Invariants the tests enforce
 
-Breaking any of these fails `make test`, so fix the cause rather than the test:
+Breaking any of these fails `make test`, so fix the cause rather than the test.
+The list holds only the invariants that need an explanation; the tests check
+more:
 
-- `git/gitconfig` must set `useConfigOnly = true` and must **not** set a
-  top-level `email`. Identity comes only from `includeIf`.
-- Every directory `config_dev_dirs` creates needs a matching `includeIf` rule.
 - The tracked `Brewfile` and `setup/cask-apps.tsv` must stay free of
-  machine-specific casks; `setup/manual-checks.tsv` must contain no `app` rows.
-- `Brewfile.local` and the `.local` TSVs must stay untracked.
+  machine-specific casks. The test catches only the names it lists: check any
+  other cask yourself.
 - Tracked Zsh files must contain no absolute `/Users/<name>` paths, and no
   pinned `python@<version>` — the PATH entry is globbed so a Brewfile bump
   needs no edit.
@@ -88,10 +88,9 @@ Breaking any of these fails `make test`, so fix the cause rather than the test:
   put `~/.local/bin`, with another tool's `node` link, first. Such a line goes
   to `zsh/local.zsh`.
 - Every tap the `Brewfile` declares must be passed to `brew trust --tap` before
-  `brew bundle` runs. Homebrew refuses untrusted third-party taps and bundle
-  aborts on the first one, which blocks a first run entirely. `cleanup` must
-  mark the same taps `trusted: true` in the manifest it generates: `brew bundle
-  cleanup` resets the trust store to what that file declares (#74).
+  `brew bundle` runs: see [Bootstrap](docs/operations.md#bootstrap). `cleanup`
+  must mark the same taps `trusted: true` in the manifest it generates: `brew
+  bundle cleanup` resets the trust store to what that file declares.
 - A failing config unit must not stop the units after it: `ssh` precedes `zsh`,
   and stopping there leaves a new machine with no shell configuration.
 - Inside a unit, a refused link, JSON merge, gh preference or project
@@ -102,7 +101,7 @@ Breaking any of these fails `make test`, so fix the cause rather than the test:
   the plugin CLI writes the same `settings.json`.
 - Configuring a target home other than `$HOME` must not touch the machine: no
   `sudo` call, and gh writes through `GH_CONFIG_DIR` into the target home, not
-  the developer's own `~/.config/gh` (#39).
+  the developer's own `~/.config/gh`.
 - `wezterm.lua` must not register a `format-tab-title` handler. WezTerm
   converts every tab to Lua on each title or progress change, and a dozen busy
   Claude Code tabs kept the GUI's main thread at 100%: the window stopped
@@ -123,8 +122,8 @@ Two rules that look like redundancy but are not:
   leaves doctor with no state that can ever be green — and so does jq's plain
   `*`, which replaces arrays whole and deleted another tool's `PreToolUse` hook.
 - A manual-install CLI that is missing is a **warning**; one that is installed
-  but fails its probe is a failure. Bootstrap only prints the checklist for
-  those tools, so making absence a failure means a first run can never finish.
+  but fails its probe is a failure: see
+  [What doctor reports](docs/operations.md#what-doctor-reports).
 
 ## Architecture
 
@@ -146,9 +145,9 @@ worse than an error, so "Author identity unknown" there is correct behaviour.
 ### Zsh
 
 `zsh/zshrc` sources every `zsh/*.zsh` alphabetically, then the gitignored
-`zsh/local.zsh` exactly once, last. There is **no framework** — Oh My Zsh was
-removed because starship already owned the prompt and its `git` plugin silently
-overrode aliases declared in `aliases.zsh`.
+`zsh/local.zsh` exactly once, last. There is **no framework**, and none
+belongs here: starship owns the prompt, and a framework's plugins can silently
+override the aliases in `aliases.zsh`.
 
 - `aliases.zsh` — git, nvim, and claude shortcuts, each also under its Russian-layout spelling (`cc` and `сс`)
 - `claude-resume.zsh` — a `claude` wrapper copied unchanged from agterm's
@@ -166,29 +165,16 @@ depending on `path.zsh` loading first.
 
 Neovim 0.11+ with lazy.nvim.
 
-```
-nvim/
-├── init.lua              # requires core/*, plugin, command
-└── lua/
-    ├── plugin.lua        # lazy.nvim bootstrap
-    ├── command.lua       # CopyRelPath, CopyFileName, CopyGitBranch
-    ├── autocommands.lua
-    ├── core/             # options.lua, keymaps.lua, filetypes.lua
-    └── plugins/          # one file per plugin, auto-imported
-```
-
 1. Uses `vim.lsp.config()` (0.11+), not `require('lspconfig').setup()`
-2. TreeSitter uses the rewrite API — `require('nvim-treesitter').install()` plus
-   manual highlight autocmds
-3. Format-on-save via conform.nvim; Prettier is disabled in ts_ls and eslint to
-   avoid conflicts
+2. TreeSitter uses the rewrite API: `:TSInstall` for the parsers, plus manual
+   highlight autocmds
+3. Formatting is disabled in the `ts_ls`, `eslint` and `biome` servers, to avoid
+   conflicts with format-on-save
 4. Theme follows macOS appearance on startup and every `FocusGained`
-5. Leader is Space
-6. Word wrap auto-enabled for `markdown` and `text`
 
 To add a plugin: create `nvim/lua/plugins/<name>.lua` returning a lazy.nvim
-spec, then restart. See [nvim/README.md](nvim/README.md) for plugins,
-keybindings, Mason/LSP, and formatters.
+spec, then restart. See [nvim/README.md](nvim/README.md) for the file tree,
+plugins, keybindings, editor behaviour, Mason/LSP, and formatters.
 
 ### Claude Code prompt, skills, and hooks
 
@@ -201,11 +187,11 @@ plugin marketplace add` and `claude plugin install`. Settings alone would not
 do: a plugin named only in `settings.json` is registered and never installed.
 Both commands are no-ops once done, so `config_claude` — and
 through it `make update` — also runs `claude plugin update`, which refreshes
-the marketplace and moves the plugin to its latest version. The symlinked
-`CLAUDE.md` it replaces updated with every pull; without that step a machine
-would stay on its first install for good. Doctor reads `claude plugin list --json` back and fails on a plugin that is
-absent or disabled; a missing `claude` is a warning, since bootstrap only skips
-the plugin then. The repository and plugin names live once, in
+the marketplace and moves the plugin to its latest version. Without that
+step a machine would stay on its first install for good. Doctor reads `claude
+plugin list --json` back and fails on a plugin that is absent or disabled; a
+missing `claude` is a warning, since bootstrap only skips the plugin then. The
+repository and plugin names live once, in
 `scripts/lib/common.sh`, which adds the repository by its old name,
 `agent-skills`, and says why.
 
@@ -229,11 +215,10 @@ Claude Code adds to commits links a session transcript, and a public repository
 would carry that link forever while the transcript's visibility stays a toggle.
 
 Installing then prunes dangling links in `~/.claude` and its skills and hooks
-directories with `dotfiles_prune_orphan_links`, so renaming a hook — or moving
-the prompt and the `github`, `docker` and `typescript-conventions` skills
-into the plugin — does not leave the old link
-behind on every other machine; links pointing outside this repository are the
-user's own and are never touched.
+directories with `dotfiles_prune_orphan_links`, so renaming or
+removing a hook or a skill does not leave the old link behind on every other
+machine; links pointing outside this repository are the user's own and are never
+touched.
 
 - Hook `check-docs-before-push` — PreToolUse hook that blocks `git push`
   until CLAUDE.md and README.md have been reviewed, using a temp flag keyed to
@@ -269,7 +254,7 @@ old build; `pkill -f wezterm-mux-server` ends it and every session in it.
 
 macOS gives a unix stream socket 8 KB of buffer. A window attaching with a dozen
 panes fills both directions at once, and client and server then wait on each
-other forever: the new window shows its tabs with empty panes (#44). So the
+other forever: the new window shows its tabs with empty panes. So the
 `wezterm` unit also installs `launchd/dev.kalinichenko.unix-socket-buffers.plist`,
 a LaunchDaemon that raises `net.local.stream.sendspace` and `recvspace` to 64 KB
 at every boot. It goes into `/Library/LaunchDaemons` through `sudo` — the only
@@ -277,7 +262,7 @@ step in bootstrap that does — and only when the target home is `$HOME`.
 Doctor requires both the installed copy and the values in effect: `sysctl -w`
 alone passes until the next boot. Bootstrap skips the step on the same test:
 a copy whose load failed leaves the buffers at 8 KB, and the next run loads it
-again (#52). Neither checks that launchd has the job loaded. `launchctl print`
+again. Neither checks that launchd has the job loaded. `launchctl print`
 finds it loaded after its one run, whatever that run did. A copy whose load
 failed while the values were raised by hand loads at the next boot. A service
 that is disabled loads neither at boot nor through bootstrap; doctor reports
@@ -309,11 +294,9 @@ marker `# >>> agterm agent-status >>>`. With the marker present it leaves the
 file alone. Do not move the block to `zsh/local.zsh`: the next install puts it
 back in `zshrc`.
 
-One conversation per tab is the
-recipe's design and was kept on purpose: `claude` in a tab always resumes it,
-and a reboot after `/clear` or `/resume` brings back the earlier conversation.
-A wrapper with a SessionStart hook that tracks the current conversation was
-considered and declined for agterm; Herdr uses one, below.
+One conversation per tab is the recipe's design, kept on purpose: `claude` in a
+tab always resumes it, and a reboot after `/clear` or `/resume` brings back the
+earlier conversation.
 
 ### Herdr
 
@@ -348,8 +331,7 @@ Do not look for them here.
 
 ## Conventions
 
-- Lua is formatted by stylua on save, single quotes
-- `.editorconfig` sets 2-space indentation and line endings for everything else
+- `stylua.toml` sets the format of Lua, `.editorconfig` that of everything else
 - Shell scripts must pass `shellcheck`. Two suppressions are legitimate and
   already used: `SC1091` for runtime-resolved `source` paths, and `SC2016` for
   single-quoted text that must reach its reader unexpanded — a jq program,
@@ -368,20 +350,18 @@ Never track any of these, and never suggest adding one to a commit:
 | `git/gitconfig-work` | Work email address — belt and braces; nothing writes it |
 | `git/gitconfig-local` | GPG and signing keys — same |
 | `zsh/local.zsh` | Per-host tweaks, hostnames |
-| `~/.ssh/config.local` | SSH hosts, addresses, jump paths (outside the repo) |
-| `Brewfile.local` | Software for this machine only |
-| `setup/cask-apps.local.tsv` | Bundle paths for machine-local casks |
-| `setup/manual-checks.local.tsv` | Personal application inventory |
 | `docs/superpowers/`, `.superpowers/`, `.ralphex/` | Agent specs, plans, review diffs |
 | `.claude/` | Local Claude state |
+
+The same rule covers the `.local` manifests and `~/.ssh/config.local`:
+[Machine-specific software](docs/operations.md#machine-specific-software) lists
+them and what each one holds.
 
 The two `git/` paths are never written by anything: the real files live at
 `~/.config/git/gitconfig-work` and `~/.config/git/gitconfig-local`, hand-written
 from the `*.example` templates. The ignore rules stay because an older bootstrap
 did symlink them into this public repository, and `check_private_git_file` in
-`scripts/doctor.sh` now fails on exactly that state. The `.local` manifests are
-read automatically by bootstrap, update, and doctor — see `dotfiles_manifest` in
-`scripts/lib/common.sh`.
+`scripts/doctor.sh` now fails on exactly that state.
 
 ## Troubleshooting
 
