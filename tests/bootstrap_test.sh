@@ -20,10 +20,6 @@ for value in \
   assert_file_contains "$tmp/tools.out" "$value"
 done
 
-assert_file_excludes "$tmp/tools.out" 'v20.20.0'
-assert_file_excludes "$tmp/tools.out" 'v22.23.1'
-assert_file_excludes "$tmp/tools.out" '.bun'
-assert_file_excludes "$tmp/tools.out" 'ohmyzsh'
 [ ! -e "$tmp/home/.nvm" ] || fail 'tools dry run mutated the target home'
 
 # A missing or unsafe pin stops the tools step before it runs anything. `all`

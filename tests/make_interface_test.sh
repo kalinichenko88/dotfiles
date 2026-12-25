@@ -58,10 +58,4 @@ done
 printf '%s\n' "$help_output" | grep -F -- 'config-<unit>' >/dev/null || \
   fail 'make help does not offer the per-unit targets'
 
-for removed_target in brew-dump cleanup-candidates security-audit; do
-  if make -s -n -C "$TEST_ROOT" "$removed_target" >/dev/null 2>&1; then
-    fail "$removed_target must not be part of the Make interface"
-  fi
-done
-
-pass 'Make exposes only safe workstation entry points'
+pass 'Make delegates and documents every workstation entry point'

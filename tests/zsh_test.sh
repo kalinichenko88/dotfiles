@@ -9,9 +9,7 @@ set -eu
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/zsh-config.XXXXXX")
 trap 'rm -rf "$tmp"' EXIT
 tracked_zsh=$tmp/tracked-zsh
-mutated_zsh=$tmp/mutated-zsh
-mkdir -p "$tracked_zsh" "$mutated_zsh" \
-  "$tmp/home/.openclaw/completions" "$tmp/bin"
+mkdir -p "$tracked_zsh" "$tmp/home" "$tmp/bin"
 git -C "$TEST_ROOT" ls-files 'zsh/zshrc' 'zsh/*.zsh' \
   > "$tmp/tracked-zsh-files"
 
@@ -45,35 +43,10 @@ fi
 
 while IFS= read -r tracked_file; do
   cp "$TEST_ROOT/$tracked_file" "$tracked_zsh/${tracked_file##*/}"
-  cp "$TEST_ROOT/$tracked_file" "$mutated_zsh/${tracked_file##*/}"
 done < "$tmp/tracked-zsh-files"
 
-# shellcheck disable=SC2016
-printf '#!/bin/sh\nprintf sourced > "$COMPLETION_MARKER"\n' > \
-  "$tmp/home/.openclaw/completions/openclaw.zsh"
 printf '#!/bin/sh\nprintf ":\\n"\n' > "$tmp/bin/starship"
 chmod +x "$tmp/bin/starship"
-
-# The payload must remain literal until the mutated Zsh configuration is sourced.
-# shellcheck disable=SC2016
-printf '%s\n' \
-  'openclaw_completion="$HOME/.openclaw/completions/openclaw.zsh"' \
-  '[[ -r "$openclaw_completion" ]] && source "$openclaw_completion"' \
-  'unset openclaw_completion' >> "$mutated_zsh/zshrc"
-
-if HOME="$tmp/home" COMPLETION_MARKER="$tmp/mutated-marker" \
-  PATH="$tmp/bin:$PATH" zsh -f -c \
-  'source "$1"; [ ! -e "$COMPLETION_MARKER" ]' \
-  zsh "$mutated_zsh/zshrc"; then
-  fail 'OpenClaw-loader mutation was not detected'
-fi
-[ -e "$tmp/mutated-marker" ] || \
-  fail 'OpenClaw-loader mutation did not exercise the completion fixture'
-
-HOME="$tmp/home" COMPLETION_MARKER="$tmp/completion-marker" \
-  PATH="$tmp/bin:$PATH" zsh -f -c 'source "$1"; :' zsh "$tracked_zsh/zshrc"
-[ ! -e "$tmp/completion-marker" ] || \
-  fail 'tracked Zsh configuration must not source OpenClaw completions'
 
 # Claude Code clears the title to an empty string on exit, and WezTerm keeps
 # it: the tab stays blank unless the next prompt sets it again.

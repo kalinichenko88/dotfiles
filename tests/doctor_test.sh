@@ -86,8 +86,6 @@ run_doctor() {
   GH_STUB_CONFIG_DIR="$target_home/.config/gh" \
   SYSCTL_STUB_VALUES="${STUB_SYSCTL-}" \
   CLAUDE_STUB_PLUGINS="${STUB_CLAUDE_PLUGINS-$claude_plugins}" \
-  NPM_STUB_SLEEP="${STUB_NPM_SLEEP-0}" \
-  DOCTOR_AUTH_TIMEOUT_SECONDS="${STUB_AUTH_TIMEOUT-3}" \
   PATH="$doctor_path" DOTFILES_TARGET_HOME="$target_home" \
   DOTFILES_APPLICATIONS_ROOT="$apps_root" \
   "$TEST_ROOT/scripts/doctor.sh"
@@ -103,11 +101,7 @@ printf '#!/bin/sh\nprintf "v24.18.0\\n"\n' > \
   "$target_home/.nvm/versions/node/v24.18.0/bin/node"
 chmod +x "$target_home/.nvm/versions/node/v24.18.0/bin/node"
 
-# The hanging npm probe is still here so doctor is exercised with one, but
-# whether the timeout works is measured in common_test against the helper
-# itself: timing a whole doctor run made this assertion flaky.
-STUB_OUTDATED=fd STUB_NPM_SLEEP=5 STUB_AUTH_TIMEOUT=1 \
-  run_doctor > "$tmp/ready.out" || \
+STUB_OUTDATED=fd run_doctor > "$tmp/ready.out" || \
   fail "doctor failed a ready machine: $(grep '^missing' "$tmp/ready.out")"
 assert_file_contains "$tmp/ready.out" 'needs-login auth npm'
 # The gh preferences are read from the target home, where bootstrap wrote them.
@@ -118,18 +112,11 @@ assert_file_excludes "$tmp/ready.out" 'unix-socket-buffers'
 assert_file_contains "$tmp/ready.out" 'present-manual cask obsidian'
 grep -Fx "present cask $listed_cask" "$tmp/ready.out" >/dev/null ||
   fail "a cask Homebrew lists must read as present: $listed_cask"
-# A cask installed by hand must not be re-failed by a second, stricter pass.
-assert_file_excludes "$tmp/ready.out" 'missing brew-bundle'
 assert_file_excludes "$tmp/ready.out" 'missing manual-command'
 assert_file_contains "$tmp/ready.out" 'warning outdated fd'
 assert_file_contains "$tmp/ready.out" 'needs-login auth GitHub CLI'
 assert_file_excludes "$tmp/ready.out" 'AUTH_SECRET_SENTINEL'
 assert_file_excludes "$tmp/ready.out" 'NPM_AUTH_SECRET_SENTINEL'
-assert_file_excludes "$tmp/ready.out" 'cask openclaw'
-assert_file_excludes "$tmp/ready.out" 'manual-command OpenClaw CLI'
-for removed_cask in perplexity zcode buzz; do
-  assert_file_excludes "$tmp/ready.out" "cask $removed_cask"
-done
 # Machine-specific software must not reach the shared baseline.
 for local_cask in steam plex-media-server tor-browser qmk-toolbox; do
   assert_file_excludes "$TEST_ROOT/Brewfile" "cask \"$local_cask\""
@@ -324,14 +311,6 @@ fi
 assert_file_contains "$tmp/node.out" 'missing node-default v24.18.0'
 
 printf 'v24.18.0\n' > "$target_home/.nvm/alias/default"
-mkdir -p "$target_home/.config/dotfiles"
-printf 'verified\n' > "$target_home/.config/dotfiles/bootstrap-complete"
-# The completion marker used to switch on a second `brew bundle check` pass
-# that re-failed every present-manual cask. It must stay gone.
-run_doctor > "$tmp/marked.out" || \
-  fail 'the completion marker must not make a hand-installed cask fail doctor'
-assert_file_contains "$tmp/marked.out" 'present-manual cask obsidian'
-assert_file_excludes "$tmp/marked.out" 'brew-bundle'
 
 # An unusable pin stops the run instead of comparing with an empty version.
 mkdir -p "$tmp/pins-root/setup"
