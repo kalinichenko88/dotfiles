@@ -108,6 +108,11 @@ for force in 0 1; do
     assert_file_contains "$tmp/cleanup-manifest" "tap \"$tap\", trusted: true"
   done < <(sed -n -E 's/^tap "([^"]+)".*/\1/p' "$TEST_ROOT/Brewfile"
     printf '%s\n' local/declared local/implied)
+  # Without the packages next to the taps, Homebrew would uninstall them all.
+  for package in 'brew "fd"' 'brew "local/implied/tool"'; do
+    assert_file_contains "$tmp/cleanup-manifest" "$package"
+  done
+  assert_file_excludes "$tmp/cleanup-manifest" 'tap "fd"'
   rm "$tmp/cleanup-manifest"
 done
 
