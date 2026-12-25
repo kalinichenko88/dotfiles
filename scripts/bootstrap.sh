@@ -109,11 +109,19 @@ install_homebrew() {
   install_brew_bundles "$brew_command"
 }
 
+# Taps arrive both as `tap "owner/name"` and inside a qualified `brew`/`cask`
+# token.
+brewfile_taps() {
+  dotfiles_brewfile_records "$1" | awk -F '\t' '
+    $1 == "tap" { print $2; next }
+    $2 ~ /\// { sub(/\/[^\/]*$/, "", $2); print $2 }
+  ' | sort -u
+}
+
 # Homebrew refuses to load a formula or cask from a third-party tap until that
 # tap is trusted, and `brew bundle` aborts on the first one — which on a new
 # machine is every tap here. Declaring a tap in a Brewfile is that decision, so
-# apply it rather than making the user run `brew trust` and start over. Taps
-# arrive both as `tap "owner/name"` and inside a qualified `brew`/`cask` token.
+# apply it rather than making the user run `brew trust` and start over.
 trust_brewfile_taps() {
   local brew_command brewfile tap
   brew_command=$1
@@ -122,10 +130,7 @@ trust_brewfile_taps() {
   while IFS= read -r tap; do
     [ -n "$tap" ] || continue
     dotfiles_run "$brew_command" trust --tap "$tap"
-  done < <(dotfiles_brewfile_records "$brewfile" | awk -F '\t' '
-    $1 == "tap" { print $2; next }
-    $2 ~ /\// { sub(/\/[^\/]*$/, "", $2); print $2 }
-  ' | sort -u)
+  done < <(brewfile_taps "$brewfile")
 }
 
 # Brewfile holds the shared baseline; the gitignored Brewfile.local holds
@@ -167,8 +172,11 @@ update_workstation() {
 # Never part of update: a package missing from a manifest is far more often an
 # oversight than a decision. Without FORCE=1 Homebrew lists what it would remove
 # and asks; FORCE=1 is what skips the question.
+#
+# Cleanup also resets Homebrew's trust store to the entries marked `trusted:`,
+# before it uninstalls anything, so the taps bootstrap trusted are marked here.
 cleanup_workstation() {
-  local combined
+  local combined taps
   dotfiles_resolve_homebrew
   dotfiles_make_tmp dotfiles-cleanup
   combined=$DOTFILES_TMP/Brewfile
@@ -178,6 +186,9 @@ cleanup_workstation() {
     dotfiles_die 'refusing to clean up: the combined manifest declares nothing'
     return 1
   fi
+  taps=$(brewfile_taps "$combined")
+  [ -z "$taps" ] || printf '%s\n' "$taps" |
+    sed 's/.*/tap "&", trusted: true/' >> "$combined"
 
   if [ "${FORCE:-0}" = 1 ]; then
     dotfiles_run "$DOTFILES_BREW_COMMAND" bundle cleanup --force --file "$combined"

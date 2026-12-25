@@ -28,6 +28,12 @@ if [ "${1:-}" = bundle ] && [ "${2:-}" = dump ]; then
   exit 0
 fi
 
+# The manifest is a temporary file, so a test can only read it from here.
+if [ "${1:-}" = bundle ] && [ "${2:-}" = cleanup ]; then
+  cp "${!#}" "$BREW_STUB_CLEANUP_MANIFEST"
+  exit 0
+fi
+
 if [ "${1:-}" = tap ] && [ "$#" -eq 1 ]; then
   printf '%s\n' "${BREW_STUB_TAPS:-}"
   exit 0
