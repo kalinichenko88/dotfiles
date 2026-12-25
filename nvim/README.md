@@ -53,30 +53,29 @@ nvim/
 ├── README.md             # This file
 └── lua/
     ├── autocommands.lua  # Custom autocommands
-    ├── command.lua       # Custom commands
+    ├── command.lua       # CopyRelPath, CopyFileName, CopyGitBranch
     ├── plugin.lua        # Lazy.nvim bootstrap
     ├── core/
     │   ├── filetypes.lua # Filetype overrides (.jade → pug, .mdx → mdx)
     │   ├── options.lua   # Editor settings (leader, options)
     │   └── keymaps.lua   # Global keybindings
-    ├── plugins/          # One file per plugin (auto-loaded)
-    │   ├── lsp.lua       # LSP with Mason auto-install
-    │   ├── conform.lua   # Format-on-save
-    │   ├── cmp.lua       # Completion
-    │   ├── telescope.lua # Fuzzy finder
-    │   ├── gitsigns.lua  # Git integration
-    │   ├── lualine.lua   # Statusline with breadcrumbs
-    │   ├── yanky.lua     # Clipboard history with yank ring
-    │   ├── mdx.lua       # MDX syntax highlighting (via mdx.nvim)
-    │   ├── snacks.lua    # Inline images (png, svg, …) in WezTerm
-    │   ├── copilot-chat/ # Copilot commit + translation workflow
-    │   │   ├── init.lua        # Plugin spec
-    │   │   ├── commands.lua    # GitCommit + translation commands
-    │   │   ├── commit-window.lua # Commit preview UI
-    │   │   ├── translate.lua   # Translation helper
-    │   │   └── utils.lua       # Git helpers
-    │   └── ...
-    └── autocommands.lua  # Custom autocommands
+    └── plugins/          # One file per plugin (auto-loaded)
+        ├── lsp.lua       # LSP with Mason auto-install
+        ├── conform.lua   # Format-on-save
+        ├── cmp.lua       # Completion
+        ├── telescope.lua # Fuzzy finder
+        ├── gitsigns.lua  # Git integration
+        ├── lualine.lua   # Statusline with breadcrumbs
+        ├── yanky.lua     # Clipboard history with yank ring
+        ├── mdx.lua       # MDX syntax highlighting (via mdx.nvim)
+        ├── snacks.lua    # Inline images (png, svg, …) in WezTerm
+        ├── copilot-chat/ # Copilot commit + translation workflow
+        │   ├── init.lua        # Plugin spec
+        │   ├── commands.lua    # GitCommit + translation commands
+        │   ├── commit-window.lua # Commit preview UI
+        │   ├── translate.lua   # Translation helper
+        │   └── utils.lua       # Git helpers
+        └── ...
 ```
 
 ## Keybindings

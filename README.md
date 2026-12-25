@@ -110,7 +110,7 @@ gitleaks dir .                     # secrets in the working tree, ignored files 
 `.github/workflows/ci.yml` runs `shellcheck` and `make test` (on macOS) on
 every push to `main` and every pull request, and gitleaks over the commits of
 that push or pull request. [`CLAUDE.md`](CLAUDE.md) describes the code layout
-and the invariants that `make test` enforces.
+and the reasons behind the invariants that `make test` enforces.
 
 This repository is public. Software for one machine goes into the gitignored
 `.local` files, and `.gitignore` also keeps out agent planning artefacts
