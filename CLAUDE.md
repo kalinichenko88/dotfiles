@@ -29,7 +29,8 @@ diffs). Machine-specific software belongs in the gitignored `Brewfile.local`,
   invoked that way must return non-zero explicitly where it matters (see
   `verify_target`, which would otherwise write its marker after doctor failed).
   `cleanup` is the only subcommand that uninstalls. It must read the tracked
-  and `.local` Brewfiles together, and refuse an empty result: see
+  and `.local` Brewfiles together, and refuse a result with no `brew` or `cask`
+  line: see
   [Inventory and cleanup](docs/operations.md#inventory-and-cleanup) and
   [Safety](docs/operations.md#safety).
 - `scripts/doctor.sh` — read-only verification, exit 1 on required failures
@@ -68,12 +69,12 @@ push or pull request.
 ## Invariants the tests enforce
 
 Breaking any of these fails `make test`, so fix the cause rather than the test.
-The list holds the invariants that need a reason; for the others, the message of
-the failed test is enough:
+The list holds only the invariants that need an explanation; the tests check
+more:
 
 - The tracked `Brewfile` and `setup/cask-apps.tsv` must stay free of
-  machine-specific casks. The test knows only the names it lists, so a new
-  cask needs your own check.
+  machine-specific casks. The test catches only the names it lists: check any
+  other cask yourself.
 - Tracked Zsh files must contain no absolute `/Users/<name>` paths, and no
   pinned `python@<version>` — the PATH entry is globbed so a Brewfile bump
   needs no edit.
@@ -162,10 +163,10 @@ depending on `path.zsh` loading first.
 Neovim 0.11+ with lazy.nvim.
 
 1. Uses `vim.lsp.config()` (0.11+), not `require('lspconfig').setup()`
-2. TreeSitter uses the rewrite API — `require('nvim-treesitter').install()` plus
-   manual highlight autocmds
-3. Prettier is disabled in ts_ls and eslint, to avoid conflicts with
-   format-on-save
+2. TreeSitter uses the rewrite API: `:TSInstall` for the parsers, plus manual
+   highlight autocmds
+3. Formatting is disabled in the `ts_ls`, `eslint` and `biome` servers, to avoid
+   conflicts with format-on-save
 4. Theme follows macOS appearance on startup and every `FocusGained`
 
 To add a plugin: create `nvim/lua/plugins/<name>.lua` returning a lazy.nvim

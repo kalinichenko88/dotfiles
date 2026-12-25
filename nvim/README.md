@@ -277,7 +277,7 @@ Commands:
 ## Editor Behavior
 
 - **Word wrap** is enabled for markdown and text files (wraps at word boundaries); toggle manually with `:set wrap!`, or use `:set wrap` / `:set nowrap` explicitly
-- **Format-on-save** via conform.nvim (Biome if project has `biome.json`, otherwise eslint_d + Prettier for JS/TS/JSON; Prettier for CSS/MDX/Svelte/Astro; stylua for Lua)
+- **Format-on-save** via conform.nvim (Biome if project has `biome.json`, otherwise eslint_d + Prettier for JS/TS/JSON; Prettier for CSS/SCSS/HTML/MDX/Svelte/Astro/Pug; stylua for Lua)
 - **Theme auto-switches** based on macOS system appearance
 
 ## Adding Plugins
@@ -299,6 +299,6 @@ Commands:
 - Check `:ConformInfo`
 
 **TreeSitter parsers not compiling:**
-- Ensure `tree-sitter` CLI is installed: `brew install tree-sitter`
+- Ensure `tree-sitter` CLI is installed: `brew install tree-sitter-cli`
 - Run `:TSUpdate` to update parsers
 - Check `:checkhealth nvim-treesitter`

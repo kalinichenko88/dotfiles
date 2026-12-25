@@ -119,7 +119,8 @@ stay trusted; trust that you gave by hand to anything else is removed.
 - `FORCE=1` backs the conflicting file up to a timestamped sibling first, and
   for `make cleanup` it skips Homebrew's confirmation.
 - `make cleanup` is the only command that uninstalls. It refuses to run if the
-  combined manifest comes out empty, which would otherwise strip the machine.
+  combined manifest declares no formula and no cask, which would otherwise strip
+  the machine.
 - The work Git identity is never created from the example: a placeholder
   address would satisfy `useConfigOnly` and author commits as itself. Until you
   write `~/.config/git/gitconfig-work`, Git refuses commits under `~/Dev/Work`
@@ -132,7 +133,8 @@ stay trusted; trust that you gave by hand to anything else is removed.
 
 This repository is public, so software belonging to one machine is never
 tracked. Declare it in the gitignored siblings; bootstrap, update, and doctor
-read them automatically when present:
+read them automatically when present. SSH hosts go into `~/.ssh/config.local`,
+outside the repository, which `ssh/config` includes:
 
 | File | Holds |
 | --- | --- |
@@ -141,8 +143,8 @@ read them automatically when present:
 | `setup/manual-checks.local.tsv` | `app<TAB>Display Name<TAB>/Applications/Name.app` |
 | `~/.ssh/config.local` | every `Host` entry: names, addresses, jump hosts |
 
-`make test` fails if machine-specific casks or an application inventory
-reappear in the tracked manifests.
+`make test` fails if an application inventory, or a machine-specific cask that
+the test lists by name, reappears in the tracked manifests.
 
 ## What doctor reports
 
