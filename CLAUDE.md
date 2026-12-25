@@ -115,7 +115,7 @@ Two rules that look like redundancy but are not:
   login` stores registry credentials there, the user may have their own
   Claude hooks, and agterm's Settings window rewrites its whole file
   atomically, which would replace a symlink with a plain file. Doctor checks
-  `contains`, not equality, for the same reason (`check_merged_json`).
+  containment, not equality, for the same reason (`check_merged_json`).
   Turning any of them back into a copy or an equality check destroys user state and
   leaves doctor with no state that can ever be green — and so does jq's plain
   `*`, which replaces arrays whole and deleted another tool's `PreToolUse` hook.

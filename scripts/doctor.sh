@@ -229,11 +229,23 @@ check_private_git_file() {
 # Containment, not equality: other tools write the rest of these files, and the
 # merge deliberately leaves their keys alone — docker login its registry
 # credentials, the user their own Claude hooks, agterm every other setting.
+# Not jq's `contains`, which matches a string by substring (#51).
 # Slurped, like the merge: a file holding a second value is not present.
 check_merged_json() {
+  local program
+  # $source, $s and the rest are jq variables, not shell expansions.
+  # shellcheck disable=SC2016
+  program='
+    def holds($s):
+      if type == "object" and ($s | type) == "object" then
+        . as $t
+        | all($s | keys_unsorted[]; . as $k | $t | has($k) and (.[$k] | holds($s[$k])))
+      elif type == "array" and ($s | type) == "array" then
+        . as $t | all($s[]; . as $e | any($t[]; holds($e)))
+      else . == $s end;
+    length == 1 and (.[0] | holds($source[0]))'
   if command -v jq >/dev/null 2>&1 && \
-    jq -es --slurpfile source "$DOTFILES_ROOT/$1" \
-      'length == 1 and (.[0] | contains($source[0]))' \
+    jq -es --slurpfile source "$DOTFILES_ROOT/$1" "$program" \
       "$DOTFILES_TARGET_HOME/$2" >/dev/null 2>&1; then
     doctor_status present config "$3"
   else
