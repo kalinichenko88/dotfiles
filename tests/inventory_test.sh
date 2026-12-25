@@ -45,6 +45,19 @@ PATH="$TEST_ROOT/tests/fixtures/bin:/usr/bin:/bin" \
 assert_file_contains "$tmp/no-node" 'node-manifest-only	v24.18.0'
 assert_file_excludes "$tmp/no-node" 'node-source-only'
 
+# An unusable pin stops the run instead of comparing with an empty version.
+mkdir -p "$tmp/pins-root/setup"
+cp "$TEST_ROOT/Brewfile" "$tmp/pins-root/"
+printf 'NVM_VERSION=v1\n' > "$tmp/pins-root/setup/tool-versions.env"
+if DOTFILES_ROOT="$tmp/pins-root" DOTFILES_TARGET_HOME="$tmp/home" \
+  TMPDIR="$tmp/tmp" PATH="$TEST_ROOT/tests/fixtures/bin:/usr/bin:/bin" \
+  "$TEST_ROOT/scripts/inventory.sh" compare \
+  > "$tmp/pins.out" 2> "$tmp/pins.err"; then
+  fail 'inventory must refuse an unusable pin'
+fi
+assert_file_contains "$tmp/pins.err" 'has no usable NODE_VERSION'
+[ ! -s "$tmp/pins.out" ] || fail 'inventory went on after an unusable pin'
+
 [ -z "$(find "$tmp/tmp" -mindepth 1 -print -quit)" ] || \
   fail 'inventory temporary snapshot was not removed'
 

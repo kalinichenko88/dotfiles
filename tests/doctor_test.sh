@@ -333,6 +333,15 @@ run_doctor > "$tmp/marked.out" || \
 assert_file_contains "$tmp/marked.out" 'present-manual cask obsidian'
 assert_file_excludes "$tmp/marked.out" 'brew-bundle'
 
+# An unusable pin stops the run instead of comparing with an empty version.
+mkdir -p "$tmp/pins-root/setup"
+printf 'NVM_VERSION=v1\n' > "$tmp/pins-root/setup/tool-versions.env"
+if DOTFILES_ROOT="$tmp/pins-root" run_doctor > "$tmp/pins.out" 2> "$tmp/pins.err"; then
+  fail 'doctor must refuse an unusable pin'
+fi
+assert_file_contains "$tmp/pins.err" 'has no usable NODE_VERSION'
+[ ! -s "$tmp/pins.out" ] || fail 'doctor went on after an unusable pin'
+
 [ -z "$(find "$tmp/doctor-tmp" -mindepth 1 -print -quit)" ] || \
   fail 'doctor temporary directories were not removed'
 
