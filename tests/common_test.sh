@@ -138,4 +138,15 @@ printf 'cask "shared"' > "$tmp/repo/Brewfile"
 assert_equals 'cask "shared"
 cask "machine-only"' "$(dotfiles_manifest Brewfile Brewfile.local | grep .)"
 
+# A git hook and `git rebase --exec` export GIT_DIR. A test that inherited it
+# would run its own `git init` and `git config` on the real repository.
+git init -q "$tmp/caller-repo"
+GIT_DIR="$tmp/caller-repo/.git" /bin/bash -c \
+  '. "$1/tests/test_helper.sh"; git init -q "$2"; git -C "$2" config test.leak yes' \
+  "$TEST_ROOT/tests/common_test.sh" "$TEST_ROOT" "$tmp/test-repo"
+if git -C "$tmp/caller-repo" config test.leak >/dev/null; then
+  fail 'a test wrote to the repository that GIT_DIR of its caller names'
+fi
+[ -d "$tmp/test-repo/.git" ] || fail 'a test with GIT_DIR set made no repository'
+
 pass 'shared bootstrap primitives are safe and idempotent'

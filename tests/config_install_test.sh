@@ -46,6 +46,7 @@ done < <(awk -F '\t' 'NF && $1 !~ /^#/ { print $3 "\t" $4 }' \
 # target. The cases below name zsh, wezterm and the agterm keymap themselves.
 assert_link "$TEST_ROOT/git/gitconfig" "$target_home/.config/git/config"
 assert_link "$TEST_ROOT/git/gitconfig-personal" "$target_home/.config/git/gitconfig-personal"
+assert_link "$TEST_ROOT/ssh/config" "$target_home/.ssh/config"
 assert_link "$TEST_ROOT/nvim" "$target_home/.config/nvim"
 assert_link "$TEST_ROOT/agterm/ghostty.conf" "$target_home/.config/agterm/ghostty.conf"
 assert_link "$TEST_ROOT/starship/starship.toml" "$target_home/.config/starship.toml"

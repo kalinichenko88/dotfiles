@@ -142,4 +142,51 @@ if DOTFILES_ROOT="$tmp/empty-root" cleanup_env \
 fi
 assert_file_contains "$tmp/cleanup-empty.err" 'declares nothing'
 
+# run_step suspends errexit, so `all` and `update` see a failed command of the
+# tools step only when the function returns non-zero itself. The `if` suspends
+# errexit the same way.
+tools_step() (
+  export DOTFILES_TARGET_HOME=$1 FAIL_ON=$2 DRY_RUN=0
+  # shellcheck disable=SC1091
+  . "$TEST_ROOT/scripts/lib/common.sh"
+  # shellcheck disable=SC1091
+  . "$TEST_ROOT/scripts/lib/install.sh"
+  # shellcheck disable=SC1091
+  . "$TEST_ROOT/scripts/lib/runtimes.sh"
+  stub() {
+    printf '%s\n' "$*" >&2
+    # A clone that fails still leaves nvm.sh, so only its status can fail the step.
+    case "$*" in
+      'git clone'*) cp -R "$tmp/nvm-home/.nvm" "$DOTFILES_TARGET_HOME/.nvm" ;;
+    esac
+    case "$*" in
+      *'remote get-url'*) printf 'https://github.com/nvm-sh/nvm.git\n' ;;
+      *"$FAIL_ON"*) return 3 ;;
+    esac
+  }
+  git() { stub "git $*"; }
+  print_manual_command_checks() { printf 'manual checklist\n'; }
+  install_tools
+)
+mkdir -p "$tmp/nvm-home/.nvm/.git" "$tmp/new-home"
+printf '%s\n' 'nvm() { stub "nvm $*"; }' > "$tmp/nvm-home/.nvm/nvm.sh"
+if ! tools_step "$tmp/nvm-home" 'no such command' > "$tmp/step.out" 2>&1; then
+  fail 'the tools step failed with no failed command'
+fi
+while IFS='|' read -r home command; do
+  if tools_step "$tmp/$home" "$command" > "$tmp/step.out" 2>&1; then
+    fail "the tools step hid a failed command: $command"
+  fi
+  assert_file_contains "$tmp/step.out" 'manual checklist'
+  # Offline, the tag can be in the checkout already.
+  [ "$command" != 'fetch --tags' ] || \
+    assert_file_contains "$tmp/step.out" 'nvm alias default'
+done <<'EOF'
+new-home|git clone
+nvm-home|fetch --tags
+nvm-home|checkout --detach
+nvm-home|nvm install
+nvm-home|nvm alias default
+EOF
+
 pass 'bootstrap layers enforce pins, dry run, and the Homebrew boundary'
