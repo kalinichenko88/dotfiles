@@ -48,6 +48,11 @@ diffs). Machine-specific software belongs in the gitignored `Brewfile.local`,
   backup, prune, dry run, and `dotfiles_merge_json` (tracked JSON into a file
   other tools also write). Only `bootstrap.sh` sources it, after `common.sh`;
   doctor and inventory must not
+- `scripts/lib/brew.sh`, `scripts/lib/runtimes.sh`, `scripts/lib/config-units.sh`
+  — the layers `bootstrap.sh` runs: Homebrew and cleanup, NVM and Node, the
+  config units. Only `bootstrap.sh` sources them. They call back into it for
+  `run_step`, `print_manual_command_checks` and `CONFIG_UNITS`, and sourcing
+  them must do nothing but define functions
 - `setup/links.tsv` — `unit`, `label`, `source`, `target-under-home`. bootstrap
   installs these rows, doctor verifies the same rows. A new symlinked config is
   a line here, not an edit in two scripts.
@@ -62,8 +67,8 @@ for `make config-<unit>`; the Makefile and the tests ask for it with
 `./scripts/bootstrap.sh units`. `make help` is generated the same way — from
 the `## description` on each target — and `tests/make_interface_test.sh` fails on
 a target that carries none, so an entry point cannot ship undiscoverable. A unit
-with a `config_<unit>` function runs it; anything else is defined entirely by its
-rows in `setup/links.tsv`.
+with a `config_<unit>` function in `scripts/lib/config-units.sh` runs it; anything
+else is defined entirely by its rows in `setup/links.tsv`.
 
 CI (`.github/workflows/ci.yml`) runs on each push to `main` and each pull
 request: shellcheck, `make test` on macOS, and gitleaks over the commits of that

@@ -1,8 +1,8 @@
 # Symlinked configuration. bootstrap.sh installs these rows and doctor.sh
 # verifies the same rows, so a new symlinked config is one line here rather
 # than an edit in two scripts. A unit needing more than a symlink keeps a
-# config_<unit> function in bootstrap.sh, which calls config_links itself, so
-# its rows below are installed like any other.
+# config_<unit> function in lib/config-units.sh, which calls config_links itself,
+# so its rows below are installed like any other.
 #
 # unit	label	source	target-under-home
 git	git	git/gitconfig	.config/git/config
