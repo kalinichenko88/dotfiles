@@ -42,7 +42,7 @@ if grep -q '^app	' "$TEST_ROOT/setup/manual-checks.tsv"; then
   fail 'tracked manual-checks.tsv must not enumerate installed applications'
 fi
 for local_manifest in Brewfile.local setup/cask-apps.local.tsv \
-  setup/manual-checks.local.tsv; do
+  setup/manual-checks.local.tsv zsh/local.zsh; do
   if git -C "$TEST_ROOT" ls-files --error-unmatch "$local_manifest" \
     >/dev/null 2>&1; then
     fail "$local_manifest must stay untracked"
