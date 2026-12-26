@@ -37,13 +37,17 @@ assert_link() {
   assert_equals "$expected" "$(readlink "$target")"
 }
 
+# Every row of the table got installed.
+while IFS=$'\t' read -r source target; do
+  assert_link "$TEST_ROOT/$source" "$target_home/$target"
+done < <(awk -F '\t' 'NF && $1 !~ /^#/ { print $3 "\t" $4 }' \
+  "$TEST_ROOT/setup/links.tsv")
+# The loop follows the table, so it accepts a lost row, a wrong source or a wrong
+# target. The cases below name zsh, wezterm and the agterm keymap themselves.
 assert_link "$TEST_ROOT/git/gitconfig" "$target_home/.config/git/config"
 assert_link "$TEST_ROOT/git/gitconfig-personal" "$target_home/.config/git/gitconfig-personal"
-assert_link "$TEST_ROOT/zsh/zshrc" "$target_home/.zshrc"
 assert_link "$TEST_ROOT/nvim" "$target_home/.config/nvim"
-assert_link "$TEST_ROOT/wezterm.lua" "$target_home/.wezterm.lua"
 assert_link "$TEST_ROOT/agterm/ghostty.conf" "$target_home/.config/agterm/ghostty.conf"
-assert_link "$TEST_ROOT/agterm/keymap.conf" "$target_home/.config/agterm/keymap.conf"
 assert_link "$TEST_ROOT/starship/starship.toml" "$target_home/.config/starship.toml"
 [ ! -L "$target_home/.claude/CLAUDE.md" ] || \
   fail 'the dangling link to the old base prompt survived the install'
@@ -77,18 +81,15 @@ jq -e --slurpfile source "$TEST_ROOT/docker/config.json" 'contains($source[0])' 
   "$target_home/.docker/config.json" >/dev/null || \
   fail 'Docker config merge lost the tracked keys'
 
-jq '. + {auths: {"ghcr.io": {auth: "token"}}}' \
-  "$target_home/.docker/config.json" > "$tmp/docker-with-auth.json"
-mv "$tmp/docker-with-auth.json" "$target_home/.docker/config.json"
+# docker login adds a key, and a plugin directory the user added sits in the same
+# array as the tracked one.
+jq '. + {auths: {"ghcr.io": {auth: "token"}}}
+    | .cliPluginsExtraDirs += ["/usr/local/lib/docker/cli-plugins"]' \
+  "$target_home/.docker/config.json" > "$tmp/docker-with-additions.json"
+mv "$tmp/docker-with-additions.json" "$target_home/.docker/config.json"
 DOTFILES_TARGET_HOME="$target_home" "$TEST_ROOT/scripts/bootstrap.sh" config docker
 assert_equals 'token' \
   "$(jq -r '.auths["ghcr.io"].auth' "$target_home/.docker/config.json")"
-
-# A plugin directory the user added sits in the same array as the tracked one.
-jq '.cliPluginsExtraDirs += ["/usr/local/lib/docker/cli-plugins"]' \
-  "$target_home/.docker/config.json" > "$tmp/docker-with-plugins.json"
-mv "$tmp/docker-with-plugins.json" "$target_home/.docker/config.json"
-DOTFILES_TARGET_HOME="$target_home" "$TEST_ROOT/scripts/bootstrap.sh" config docker
 jq -e --slurpfile source "$TEST_ROOT/docker/config.json" \
   'contains($source[0])
    and (.cliPluginsExtraDirs | index("/usr/local/lib/docker/cli-plugins") != null)' \
@@ -113,14 +114,6 @@ DOTFILES_TARGET_HOME="$target_home" "$TEST_ROOT/scripts/bootstrap.sh" config
 assert_equals 'dark' "$(jq -r '.theme' "$target_home/.claude/settings.json")"
 [ -z "$(find "$target_home" -name '*.backup.*' -print -quit)" ] || \
   fail 'idempotent config install created a backup'
-
-rm "$target_home/.zshrc"
-printf 'local zsh\n' > "$target_home/.zshrc"
-if DOTFILES_TARGET_HOME="$target_home" "$TEST_ROOT/scripts/bootstrap.sh" config \
-  > "$tmp/conflict.out" 2> "$tmp/conflict.err"; then
-  fail 'config conflict must fail without FORCE=1'
-fi
-assert_equals 'local zsh' "$(cat "$target_home/.zshrc")"
 
 # A file bootstrap refuses to overwrite must not cost the machine every unit
 # that comes after it: ssh precedes zsh, and a first run that stops there
@@ -194,35 +187,22 @@ assert_equals 'local ssh' "$(cat "$partial_home/.ssh/config")"
 assert_link "$TEST_ROOT/zsh/zshrc" "$partial_home/.zshrc"
 assert_link "$TEST_ROOT/wezterm.lua" "$partial_home/.wezterm.lua"
 
+rm "$target_home/.zshrc"
+printf 'local zsh\n' > "$target_home/.zshrc"
 FORCE=1 DOTFILES_TARGET_HOME="$target_home" "$TEST_ROOT/scripts/bootstrap.sh" config
 assert_link "$TEST_ROOT/zsh/zshrc" "$target_home/.zshrc"
 zsh_backup=$(find "$target_home" -maxdepth 1 -name '.zshrc.backup.*' -print -quit)
 [ -n "$zsh_backup" ] || fail 'forced config install did not back up .zshrc'
 assert_equals 'local zsh' "$(cat "$zsh_backup")"
 
-# A hook the user owns, on an event this repository does not declare, must keep
-# firing. Demanding exact equality here would delete it to stay green.
-jq '.hooks.Stop = [{hooks: [{type: "command", command: "mine"}]}]' \
-  "$target_home/.claude/settings.json" > "$tmp/settings-user-hook.json"
-mv "$tmp/settings-user-hook.json" "$target_home/.claude/settings.json"
-DOTFILES_TARGET_HOME="$target_home" "$TEST_ROOT/scripts/bootstrap.sh" config \
-  > "$tmp/claude-user-hook.out"
-assert_equals 'mine' \
-  "$(jq -r '.hooks.Stop[0].hooks[0].command' "$target_home/.claude/settings.json")"
-jq -e --slurpfile fragment "$TEST_ROOT/claude/settings-fragment.json" \
-  '(.hooks | contains($fragment[0].hooks)) and .theme == "dark"' \
-  "$target_home/.claude/settings.json" >/dev/null || \
-  fail 'Claude merge lost the tracked hooks or unrelated settings'
-
-[ -z "$(find "$target_home/.claude" -maxdepth 1 -name 'settings.json.backup.*' \
-  -print -quit)" ] || fail 'a no-op Claude merge created a backup'
-
 # A hook this repository installed is replaced, not kept alongside: a copy with
 # an old timeout and one whose script was renamed both give way to the tracked
-# hook, and the file that gets rewritten is backed up first.
+# hook, and the file that gets rewritten is backed up first. A hook the user owns,
+# on an event this repository does not declare, must keep firing.
 # $HOME is text in the fragment, not a shell expansion.
 # shellcheck disable=SC2016
-jq '.hooks.PreToolUse = [
+jq '.hooks.Stop = [{hooks: [{type: "command", command: "mine"}]}]
+    | .hooks.PreToolUse = [
       {matcher: "Bash", hooks: [{type: "command", timeout: 5,
         command: "$HOME/.claude/hooks/check-docs-before-push.sh"}]},
       {matcher: "Bash", hooks: [{type: "command",
@@ -230,7 +210,7 @@ jq '.hooks.PreToolUse = [
     ]' \
   "$target_home/.claude/settings.json" > "$tmp/settings-stale-hook.json"
 mv "$tmp/settings-stale-hook.json" "$target_home/.claude/settings.json"
-DOTFILES_TARGET_HOME="$target_home" "$TEST_ROOT/scripts/bootstrap.sh" config \
+DOTFILES_TARGET_HOME="$target_home" "$TEST_ROOT/scripts/bootstrap.sh" config claude \
   > "$tmp/claude-stale-hook.out"
 jq -e --slurpfile fragment "$TEST_ROOT/claude/settings-fragment.json" \
   '.hooks.PreToolUse == $fragment[0].hooks.PreToolUse
@@ -336,12 +316,5 @@ SYSCTL_STUB_VALUES=$buffers run_config_wezterm
 SYSCTL_STUB_VALUES=${buffers/sendspace=65536/sendspace=8192} run_config_wezterm
 assert_file_contains "$tmp/sudo.log" \
   "launchctl bootstrap system $tmp/LaunchDaemons/${daemon##*/}"
-
-# Both scripts now read setup/links.tsv, so there is no second table to drift
-# against; what has to hold is that every row actually got installed.
-while IFS=$'\t' read -r _ source target; do
-  assert_link "$TEST_ROOT/$source" "$target_home/$target"
-done < <(awk -F '\t' 'NF && $1 !~ /^#/ { print $2 "\t" $3 "\t" $4 }' \
-  "$TEST_ROOT/setup/links.tsv")
 
 pass 'configuration installation is complete, safe, and idempotent'

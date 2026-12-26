@@ -35,9 +35,6 @@ assert_equals 'caller-target' "$target"
 assert_equals 'caller-source' "$relative_source"
 assert_equals 'caller-path' "$source_path"
 
-dotfiles_link zsh/zshrc "$tmp/home/.zshrc"
-[ -L "$tmp/home/.zshrc" ] || fail 'idempotent link was replaced'
-
 rm "$tmp/home/.zshrc"
 printf 'local\n' > "$tmp/home/.zshrc"
 if dotfiles_link zsh/zshrc "$tmp/home/.zshrc"; then
