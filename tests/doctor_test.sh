@@ -99,8 +99,15 @@ printf '#!/bin/sh\nprintf "v24.18.0\\n"\n' > \
   "$target_home/.nvm/versions/node/v24.18.0/bin/node"
 chmod +x "$target_home/.nvm/versions/node/v24.18.0/bin/node"
 
-STUB_OUTDATED=fd run_doctor > "$tmp/ready.out" || \
+# A probe that hangs must not hang doctor. This one succeeds in the end, so only
+# the timeout makes it a missing login.
+rm "$stub_bin/op"
+printf '#!/bin/sh\nsleep 5\n' > "$stub_bin/op"
+chmod +x "$stub_bin/op"
+STUB_OUTDATED=fd DOCTOR_AUTH_TIMEOUT_SECONDS=1 run_doctor > "$tmp/ready.out" || \
   fail "doctor failed a ready machine: $(grep '^missing' "$tmp/ready.out")"
+ln -sf /usr/bin/true "$stub_bin/op"
+assert_file_contains "$tmp/ready.out" 'needs-login auth 1Password CLI'
 assert_file_contains "$tmp/ready.out" 'needs-login auth npm'
 # The gh preferences are read from the target home, where bootstrap wrote them.
 assert_file_contains "$tmp/ready.out" 'present config gh-git_protocol'
