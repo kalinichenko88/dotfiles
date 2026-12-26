@@ -4,6 +4,8 @@
 # and install.sh. It also defines print_manual_command_checks, which this file
 # calls.
 
+# run_step calls these two with errexit suspended, so each command that can fail
+# returns explicitly. A failed source of nvm.sh leaves no nvm to install with.
 install_node() {
   export NVM_DIR=$DOTFILES_TARGET_HOME/.nvm
 
@@ -15,7 +17,7 @@ install_node() {
     . "$NVM_DIR/nvm.sh"
   fi
 
-  dotfiles_run nvm install "$NODE_VERSION"
+  dotfiles_run nvm install "$NODE_VERSION" || return 1
   dotfiles_run nvm alias default "$NODE_VERSION"
 }
 
@@ -23,7 +25,6 @@ install_tools() {
   local nvm_dir nvm_url existing_origin
   nvm_dir=$DOTFILES_TARGET_HOME/.nvm
   nvm_url=https://github.com/nvm-sh/nvm.git
-  # Explicit, because run_step calls this with errexit suspended.
   dotfiles_load_tool_versions || return 1
 
   if [ "${DRY_RUN:-0}" != 1 ] && ! command -v git >/dev/null 2>&1; then
@@ -41,11 +42,11 @@ install_tools() {
       dotfiles_die 'NVM checkout has an unexpected origin'
       return 1
     fi
-    dotfiles_run git -C "$nvm_dir" fetch --tags --force origin
+    dotfiles_run git -C "$nvm_dir" fetch --tags --force origin || return 1
   else
-    dotfiles_run git clone "$nvm_url" "$nvm_dir"
+    dotfiles_run git clone "$nvm_url" "$nvm_dir" || return 1
   fi
-  dotfiles_run git -C "$nvm_dir" checkout --detach "$NVM_VERSION"
-  install_node
+  dotfiles_run git -C "$nvm_dir" checkout --detach "$NVM_VERSION" || return 1
+  install_node || return 1
   print_manual_command_checks
 }
