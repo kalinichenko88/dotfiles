@@ -5,7 +5,7 @@
 # calls.
 
 # run_step calls these two with errexit suspended, so each command that can fail
-# returns explicitly. A failed source of nvm.sh leaves no nvm to install with.
+# is checked explicitly. A failed source of nvm.sh leaves no nvm to install with.
 install_node() {
   export NVM_DIR=$DOTFILES_TARGET_HOME/.nvm
 
@@ -22,7 +22,7 @@ install_node() {
 }
 
 install_tools() {
-  local nvm_dir nvm_url existing_origin
+  local nvm_dir nvm_url existing_origin status=0
   nvm_dir=$DOTFILES_TARGET_HOME/.nvm
   nvm_url=https://github.com/nvm-sh/nvm.git
   dotfiles_load_tool_versions || return 1
@@ -42,11 +42,13 @@ install_tools() {
       dotfiles_die 'NVM checkout has an unexpected origin'
       return 1
     fi
-    dotfiles_run git -C "$nvm_dir" fetch --tags --force origin || return 1
+    dotfiles_run git -C "$nvm_dir" fetch --tags --force origin || status=1
   else
-    dotfiles_run git clone "$nvm_url" "$nvm_dir" || return 1
+    dotfiles_run git clone "$nvm_url" "$nvm_dir" || status=1
   fi
-  dotfiles_run git -C "$nvm_dir" checkout --detach "$NVM_VERSION" || return 1
-  install_node || return 1
+  # After a failed fetch too: the pinned tag can be in the checkout already.
+  { dotfiles_run git -C "$nvm_dir" checkout --detach "$NVM_VERSION" && \
+    install_node; } || status=1
   print_manual_command_checks
+  return "$status"
 }

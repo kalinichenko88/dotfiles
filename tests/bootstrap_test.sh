@@ -154,6 +154,7 @@ tools_step() (
   # shellcheck disable=SC1091
   . "$TEST_ROOT/scripts/lib/runtimes.sh"
   stub() {
+    printf '%s\n' "$*" >&2
     # A clone that fails still leaves nvm.sh, so only its status can fail the step.
     case "$*" in
       'git clone'*) cp -R "$tmp/nvm-home/.nvm" "$DOTFILES_TARGET_HOME/.nvm" ;;
@@ -164,7 +165,7 @@ tools_step() (
     esac
   }
   git() { stub "git $*"; }
-  print_manual_command_checks() { :; }
+  print_manual_command_checks() { printf 'manual checklist\n'; }
   install_tools
 )
 mkdir -p "$tmp/nvm-home/.nvm/.git" "$tmp/new-home"
@@ -176,6 +177,10 @@ while IFS='|' read -r home command; do
   if tools_step "$tmp/$home" "$command" > "$tmp/step.out" 2>&1; then
     fail "the tools step hid a failed command: $command"
   fi
+  assert_file_contains "$tmp/step.out" 'manual checklist'
+  # Offline, the tag can be in the checkout already.
+  [ "$command" != 'fetch --tags' ] || \
+    assert_file_contains "$tmp/step.out" 'nvm alias default'
 done <<'EOF'
 new-home|git clone
 nvm-home|fetch --tags
